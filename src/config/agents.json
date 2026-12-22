@@ -22,5 +22,14 @@
     "welcome": "Hi, I'm the Woo sales analyst. Ask about sales, orders, products or customers.",
     "url": "https://sales-analyst.210.187.18.139.sslip.io",
     "uiMode": "fixed"
+  },
+  {
+    "id": "sdk-workflow-flight",
+    "name": "AI SDK Workflow Flight",
+    "description": "Flight agent inside this app: AI SDK WorkflowAgent, every step saved.",
+    "welcome": "Hi, I'm the in-app flight agent (AI SDK workflow). Try: Find flights from SFO to LAX on 2026-12-28.",
+    "type": "workflow",
+    "api": "/api/workflows/flight",
+    "uiMode": "fixed"
   }
 ]
