@@ -1,7 +1,8 @@
 'use client'
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport, type UIMessage } from 'ai'
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
+import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { MessageInput } from './components/MessageInput'
@@ -24,22 +25,36 @@ function toMessage(m: UIMessage, answered: boolean): Message {
     .map((p) => (p as { text: string }).text)
     .join('')
   const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
-  const tools: AgentToolResult[] = m.parts
-    .filter((p) => p.type === 'dynamic-tool')
-    .map((p) => p as { toolCallId: string; toolName: string; state: string; input?: unknown; output?: unknown; errorText?: string })
+    const toolParts = m.parts
+    .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
+    .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
+    .map((p) => ({ ...p, toolName: p.toolName ?? p.type.slice(5) }))
     .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui')
-    .map((p) => ({
-      id: p.toolCallId,
-      name: p.toolName,
-      state: p.state === 'output-available' ? 'done' : p.state === 'output-error' ? 'error' : 'running',
-      input: p.input,
-      output: p.output,
-      error: p.errorText,
-    }))
+  const tools: AgentToolResult[] = toolParts.map((p) => ({
+    id: p.toolCallId,
+    name: p.toolName,
+    state: p.state === 'output-available' ? 'done' : p.state === 'output-error' || p.state === 'output-denied' ? 'error' : 'running',
+    input: p.input,
+    output: p.output,
+    error: p.state === 'output-denied' ? 'Not approved' : p.errorText,
+  }))
+  // A workflow tool waiting for the user's approval (AI SDK needsApproval), shown with our Approve/Deny buttons.
+  const pending = toolParts.find((p) => p.state === 'approval-requested' && p.approval)
+  const toolApproval: AgentApproval | undefined = pending
+    ? {
+        requestId: pending.approval!.id,
+        prompt: `Approve ${pending.toolName.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}?`,
+        options: [
+          { id: 'approve', label: 'Approve' },
+          { id: 'deny', label: 'Deny' },
+        ],
+        answered: false,
+      }
+    : undefined
   return {
     role: m.role === 'user' ? 'user' : 'assistant',
     content,
-    approval: approvalPart ? { ...approvalPart.data, answered } : undefined,
+    approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
     tools: tools.length ? tools : undefined,
   }
 }
@@ -66,10 +81,17 @@ export function AiChat() {
   // A new chat id (and so a new agent session) for each agent and each "New chat".
   const chatId = `${agentId}-${chatKey}`
   const transport = useMemo(
-    () => new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
-    [agentId]
+    () =>
+      agent.type === 'workflow' && agent.api
+        ? new WorkflowChatTransport({ api: agent.api, maxConsecutiveErrors: 5 })
+        : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
+    [agentId, agent]
   )
-  const { messages, sendMessage, status, error } = useChat({ id: chatId, transport })
+  const { messages, sendMessage, addToolApprovalResponse, status, error } = useChat({
+    id: chatId,
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+  })
   const busy = status === 'submitted' || status === 'streaming'
 
   // The agent's latest open question that expects a typed answer (no buttons).
@@ -128,9 +150,13 @@ export function AiChat() {
   const answer = useCallback(
     (requestId: string, optionId: string, label: string) => {
       if (busy) return
+      if (agent.type === 'workflow') {
+        addToolApprovalResponse({ id: requestId, approved: optionId === 'approve' })
+        return
+      }
       sendMessage({ text: label }, { body: { approval: { requestId, optionId } } })
     },
-    [busy, sendMessage]
+    [busy, agent, addToolApprovalResponse, sendMessage]
   )
 
   // Opens an agent result in the artifact panel (and its tab on mobile).
