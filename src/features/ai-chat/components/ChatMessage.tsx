@@ -1,14 +1,19 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Bot, User, Sparkles } from 'lucide-react'
-import { Message } from '../types'
+import { Message, AgentToolResult } from '../types'
 import { WebSearchUI } from './WebSearchUI'
+import { Button } from '@/design-system/components/ui/button'
+import { PlaygroundRenderer } from '@/lib/render/renderer'
+import { toolResultSpec } from '../json-render/tool-result-spec'
 
 interface ChatMessageProps {
   message: Message
   onImageClick: (url: string) => void
   onOpenPreview?: () => void
   showPreviewBtn?: boolean
+  onAnswer?: (requestId: string, optionId: string, label: string) => void
+  onOpenArtifact?: (tool: AgentToolResult) => void
 }
 
 export function ChatMessage({
@@ -16,6 +21,8 @@ export function ChatMessage({
   onImageClick,
   onOpenPreview,
   showPreviewBtn = false,
+  onAnswer,
+  onOpenArtifact
 }: ChatMessageProps) {
   const isUser = message.role === 'user'
 
@@ -23,11 +30,10 @@ export function ChatMessage({
     <div className='flex w-full gap-3 flex-row justify-start'>
       {/* Avatar */}
       <div
-        className={`flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full border shadow-sm ${
-          isUser
-            ? 'bg-primary text-primary-foreground border-primary/20'
-            : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'
-        }`}
+        className={`flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full border shadow-sm ${isUser
+          ? 'bg-primary text-primary-foreground border-primary/20'
+          : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'
+          }`}
       >
         {isUser ? (
           <User className='w-4 h-4' />
@@ -42,6 +48,42 @@ export function ChatMessage({
         <span className='text-[10px] font-bold text-muted-foreground/80 px-1 text-left'>
           {isUser ? 'You' : 'AI Assistant'}
         </span>
+        {/* Agent tool results as design-system cards (tables, number tiles) */}
+        {!isUser &&
+          message.tools?.map((tool) => {
+            if (tool.state === 'running') {
+              const inputSpec = message.approval ? toolResultSpec(tool.name, tool.input) : null
+              return inputSpec ? (
+                <div key={tool.id} className='w-full max-w-full'>
+                  <PlaygroundRenderer spec={inputSpec as any} />
+                </div>
+              ) : (
+                <p key={tool.id} className='px-1 text-xs text-muted-foreground'>
+                  Running {tool.name.replace(/^[a-z0-9]+__/i, '')}…
+                </p>
+              )
+            }
+            if (tool.state === 'error') {
+              return (
+                <p key={tool.id} className='px-1 text-xs text-destructive'>
+                  {tool.name.replace(/^[a-z0-9]+__/i, '')} failed: {tool.error}
+                </p>
+              )
+            }
+            const spec = toolResultSpec(tool.name, tool.output)
+            return spec ? (
+              <div key={tool.id} className='w-full max-w-full'>
+                <div>
+                  <PlaygroundRenderer spec={spec as any} />
+                </div>
+                {onOpenArtifact && (
+                  <Button variant='outline' size='sm' className='mt-2' onClick={() => onOpenArtifact(tool)}>
+                    Open
+                  </Button>
+                )}
+              </div>
+            ) : null
+          })}
 
         {/* Text/Markdown Content - No background same as chats */}
         <div className='px-1 py-0.5 text-sm sm:text-base text-foreground'>
@@ -65,6 +107,33 @@ export function ChatMessage({
                 <Sparkles className='h-3.5 w-3.5' />
                 <span>Open Preview Panel</span>
               </button>
+            </div>
+          )}
+          {/* Agent question: answer buttons, or a hint to type the answer */}
+          {!isUser && message.approval && (
+            <div className='mt-2 flex flex-col gap-2'>
+              {message.approval.prompt && (
+                <p className='text-sm text-foreground'>{message.approval.prompt}</p>
+              )}
+              {message.approval.options.length > 0 ? (
+                <div className='flex flex-wrap gap-2'>
+                  {message.approval.options.map((option) => (
+                    <Button
+                      key={option.id}
+                      size='sm'
+                      variant='outline'
+                      disabled={message.approval?.answered || !onAnswer}
+                      onClick={() => onAnswer?.(message.approval!.requestId, option.id, option.label)}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                !message.approval.answered && (
+                  <p className='text-xs text-muted-foreground'>Type your answer in the message box below.</p>
+                )
+              )}
             </div>
           )}
         </div>

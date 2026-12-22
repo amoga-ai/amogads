@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { ArrowUp, Mic, History, Plus, Paperclip } from 'lucide-react'
 import { ModelSelector } from './ModelSelector'
 import { ToolSelector } from './ToolSelector'
+import { AgentSelector } from './AgentSelector'
 
 const APIS = [
   { id: 'openrouter', name: 'OpenRouter' },
@@ -40,6 +41,9 @@ interface MessageInputProps {
   onNewChat?: () => void
   onFileSelect?: (file: File) => void
   inputRef: React.RefObject<HTMLTextAreaElement | null>
+  agentId?: string
+  setAgentId?: (id: string) => void
+  placeholder?: string
 }
 
 export function MessageInput({
@@ -67,6 +71,9 @@ export function MessageInput({
   onNewChat,
   onFileSelect,
   inputRef,
+  agentId,
+  setAgentId,
+  placeholder,
 }: MessageInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -88,20 +95,20 @@ export function MessageInput({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              isListening 
-                ? '🎤 Listening... Speak now' 
-                : loading 
-                  ? tool === 'web-search' ? 'Searching...' : 'Thinking...' 
+              isListening
+                ? '🎤 Listening... Speak now'
+                : placeholder ??
+                (loading
+                  ? tool === 'web-search' ? 'Searching...' : 'Thinking...'
                   : tool === 'chat'
                     ? 'Ask a question about your data...'
-                    : 'Search the web...'
+                    : 'Search the web...')
             }
             rows={1}
-            className={`w-full rounded-xl border-0 px-4 py-2 pr-24 text-sm sm:text-base resize-none outline-none focus:ring-0 text-foreground ${
-              isListening
+            className={`w-full rounded-xl border-0 px-4 py-2 pr-24 text-sm sm:text-base resize-none outline-none focus:ring-0 text-foreground ${isListening
                 ? 'bg-red-50 dark:bg-red-950/20'
                 : 'bg-transparent'
-            } ${loading ? 'opacity-50' : ''}`}
+              } ${loading ? 'opacity-50' : ''}`}
             disabled={loading}
             style={{ minHeight: '44px', maxHeight: '120px' }}
           />
@@ -111,12 +118,11 @@ export function MessageInput({
             {isSpeechSupported && (
               <button
                 onClick={onVoiceToggle}
-                disabled={loading || !model}
-                className={`p-1.5 rounded-lg transition-colors ${
-                  isListening
+                disabled={loading || (!model && !agentId)}
+                className={`p-1.5 rounded-lg transition-colors ${isListening
                     ? 'bg-red-500 text-white hover:bg-red-600 animate-pulse'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
                 title={isListening ? 'Stop recording' : 'Start voice input'}
               >
                 <Mic className='w-4 h-4' />
@@ -151,7 +157,7 @@ export function MessageInput({
 
             <button
               onClick={onSend}
-              disabled={loading || !input.trim() || !model}
+              disabled={loading || !input.trim() || (!model && !agentId)}
               className='p-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
               title='Send message'
             >
@@ -174,24 +180,36 @@ export function MessageInput({
         {/* Controls row */}
         <div className='flex items-center justify-between gap-1 mt-1 flex-wrap sm:flex-nowrap'>
           <div className='flex items-center gap-1 flex-wrap sm:flex-nowrap'>
-            <ModelSelector
-              model={model}
-              setModel={setModel}
-              showDropdown={showModelDropdown}
-              setShowDropdown={setShowModelDropdown}
-              setShowToolsDropdown={setShowToolsDropdown}
-            />
+            {setAgentId ? (
+              <AgentSelector
+                agentId={agentId ?? ''}
+                setAgentId={setAgentId}
+                showDropdown={showToolsDropdown}
+                setShowDropdown={setShowToolsDropdown}
+                setShowModelDropdown={setShowModelDropdown}
+              />
+            ) : (
+              <>
+                <ModelSelector
+                  model={model}
+                  setModel={setModel}
+                  showDropdown={showModelDropdown}
+                  setShowDropdown={setShowModelDropdown}
+                  setShowToolsDropdown={setShowToolsDropdown}
+                />
 
-            <ToolSelector
-              tool={tool}
-              setTool={(id) => {
-                setTool(id)
-                if (id === 'chat') onClearSources()
-              }}
-              showDropdown={showToolsDropdown}
-              setShowDropdown={setShowToolsDropdown}
-              setShowModelDropdown={setShowModelDropdown}
-            />
+                <ToolSelector
+                  tool={tool}
+                  setTool={(id) => {
+                    setTool(id)
+                    if (id === 'chat') onClearSources()
+                  }}
+                  showDropdown={showToolsDropdown}
+                  setShowDropdown={setShowToolsDropdown}
+                  setShowModelDropdown={setShowModelDropdown}
+                />
+              </>
+            )}
 
             {/* API selector */}
             <div className='relative flex-shrink-0'>

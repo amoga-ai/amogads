@@ -3,6 +3,7 @@
  */
 
 export * from './chat.handler'
+export * from './agents.handler'
 export * from './geocode.handler'
 export * from './shorten.handler'
 export * from './vouchers.handler'
