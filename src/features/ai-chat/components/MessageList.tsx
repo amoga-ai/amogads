@@ -1,5 +1,5 @@
 import { Bot } from 'lucide-react'
-import { Message } from '../types'
+import { Message, AgentToolResult } from '../types'
 import { ChatMessage } from './ChatMessage'
 import { PromptSuggestions } from './PromptSuggestions'
 
@@ -10,6 +10,8 @@ interface MessageListProps {
   onImageClick: (url: string) => void
   onSelectPrompt: (prompt: string, tool: string) => void
   onOpenPreview?: () => void
+  onAnswer?: (requestId: string, optionId: string, label: string) => void
+  onOpenArtifact?: (tool: AgentToolResult) => void
   messagesEndRef: React.RefObject<HTMLDivElement | null>
 }
 
@@ -20,6 +22,8 @@ export function MessageList({
   onImageClick,
   onSelectPrompt,
   onOpenPreview,
+  onAnswer,
+  onOpenArtifact,
   messagesEndRef,
 }: MessageListProps) {
   // Empty State - show Prompt Suggestions
@@ -55,6 +59,8 @@ export function MessageList({
           message={message}
           onImageClick={onImageClick}
           onOpenPreview={onOpenPreview}
+          onAnswer={onAnswer}
+          onOpenArtifact={onOpenArtifact}
           showPreviewBtn={index === showPreviewBtnIndex}
         />
       ))}

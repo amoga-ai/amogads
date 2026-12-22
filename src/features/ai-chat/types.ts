@@ -1,3 +1,21 @@
+export type AgentApproval = {
+  requestId: string
+  prompt: string
+  purpose?: string
+  options: { id: string; label: string }[]
+  input?: string
+  answered?: boolean
+}
+
+export type AgentToolResult = {
+  id: string
+  name: string
+  state: 'running' | 'done' | 'error'
+  input?: unknown
+  output?: unknown
+  error?: string
+}
+
 export type Message = {
   role: 'user' | 'assistant'
   content: string
@@ -6,6 +24,8 @@ export type Message = {
     url: string
   }[]
   images?: string[]
+  approval?: AgentApproval
+  tools?: AgentToolResult[]
 }
 
 export interface SpeechRecognitionEvent {

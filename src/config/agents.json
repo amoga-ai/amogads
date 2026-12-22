@@ -1,0 +1,26 @@
+[
+  {
+    "id": "flight-agui",
+    "name": "Flight Booking",
+    "description": "Search, check and book flights.",
+    "welcome": "Hi, I'm the flight booking agent. Try: Find flights from SFO to LAX on 2026-12-20.",
+    "url": "https://flight.210.187.18.139.sslip.io",
+    "uiMode": "fixed"
+  },
+  {
+    "id": "woo-sales",
+    "name": "Woo Sales (bot)",
+    "description": "Daily sales summary and top orders. Fixed steps, no AI.",
+    "welcome": "Hi, I'm the Woo sales bot. Say hi to see the menu, or pick Daily sales.",
+    "url": "https://woo-sales.210.187.18.139.sslip.io",
+    "uiMode": "fixed"
+  },
+  {
+    "id": "sales-analyst",
+    "name": "Woo Sales Analyst (AI)",
+    "description": "AI analyst for the WooCommerce store.",
+    "welcome": "Hi, I'm the Woo sales analyst. Ask about sales, orders, products or customers.",
+    "url": "https://sales-analyst.210.187.18.139.sslip.io",
+    "uiMode": "fixed"
+  }
+]

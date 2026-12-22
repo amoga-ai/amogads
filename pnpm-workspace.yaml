@@ -1,0 +1,19 @@
+allowBuilds:
+  '@firebase/util': false
+  '@google/genai': false
+  '@parcel/watcher': true
+  canvas: false
+  core-js: false
+  esbuild: true
+  node-pty: false
+  protobufjs: false
+  tesseract.js: false
+minimumReleaseAgeExclude:
+  - '@ai-sdk/anthropic@4.0.127'
+  - '@ai-sdk/gateway@4.0.178'
+  - '@ai-sdk/google@4.0.148'
+  - '@ai-sdk/mcp@2.0.121'
+  - '@ai-sdk/openai@4.0.143'
+  - '@ai-sdk/provider-utils@5.0.98'
+  - '@ai-sdk/react@4.0.213'
+  - ai@7.1.17
