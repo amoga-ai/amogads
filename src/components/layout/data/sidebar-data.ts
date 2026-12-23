@@ -4,6 +4,7 @@ import {
   Settings,
   Command,
   Bot,
+  Workflow,
   SearchIcon,
   ChartArea,
   Map,
@@ -74,6 +75,11 @@ export const sidebarData: SidebarData = {
           title: 'AI Chat',
           url: '/ai_chat',
           icon: Bot,
+        },
+        {
+          title: 'Agent Flow Runs',
+          url: '/agent_flow_runs',
+          icon: Workflow,
         },
         {
           title: 'AI Search',

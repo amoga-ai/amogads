@@ -1,0 +1,169 @@
+// Read-only API for the Agent Flow Runs page: lists workflow runs and one run's steps (never inputs/outputs).
+import { getWorld } from 'workflow/runtime'
+import { getUserId, jsonError } from './files.handler'
+
+// Known internal agent workflows (exact workflow names, as stored) → names shown on the page
+export const AGENT_WORKFLOWS: Record<string, string> = {
+    'workflow//./src/server/workflows/flight/index//flightChat': 'AI SDK Workflow Flight',
+    'workflow//./src/server/workflows/pdf-to-doc/index//pdfToDoc': 'PDF to Doc',
+}
+
+const STATUSES = new Set(['pending', 'running', 'completed', 'failed', 'cancelled'])
+const RUN_ID = /^[\w-]{8,100}$/
+const MAX_STEP_PAGES = 5 // up to 500 steps per run
+
+type RunParams = { params: Promise<{ runId: string }> }
+
+// Who may see this page. Logged-in users for now; change only here when roles are added.
+async function canViewRuns() {
+    return Boolean(await getUserId())
+}
+
+// "workflow//./src/.../index//pdfToDoc" → "pdfToDoc"
+const shortName = (name: string) => name.split('//').pop() || name
+const agentLabel = (workflowName: string) => AGENT_WORKFLOWS[workflowName] ?? shortName(workflowName)
+const iso = (d?: Date | string | null) => (d ? new Date(d).toISOString() : null)
+
+// The SDK stores errors as bytes: "devl" + devalue JSON (a flat array where objects point to other entries by index).
+// Finds the first object with a "message" and returns that text.
+function messageFromDevalue(flat: unknown): string | null {
+    if (!Array.isArray(flat)) return null
+    for (const item of flat) {
+        if (item && typeof item === 'object' && !Array.isArray(item) && 'message' in item) {
+            const ref = (item as Record<string, unknown>).message
+            const value = typeof ref === 'number' ? flat[ref] : ref
+            if (typeof value === 'string') return value
+        }
+    }
+    return null
+}
+
+// Short, readable error text (never stacks). Falls back to the error code if decoding fails.
+function errorMessage(error: unknown, code?: string | null): string | null {
+    if (!error) return code ?? null
+    try {
+        if (typeof error === 'string') return error.slice(0, 500)
+        if (error instanceof Uint8Array) {
+            let text = new TextDecoder().decode(error)
+            if (text.startsWith('devl')) text = text.slice(4)
+            const message = messageFromDevalue(JSON.parse(text))
+            if (message) return message.slice(0, 500)
+        } else {
+            const message = (error as { message?: unknown }).message
+            if (typeof message === 'string') return message.slice(0, 500)
+        }
+    } catch {
+        // unreadable format: fall back below
+    }
+    return code ?? 'Failed'
+}
+
+const noStore = { headers: { 'Cache-Control': 'no-store' } }
+
+// GET /api/agent-flow-runs?workflow=&status=&cursor=&limit= — newest runs first
+export async function handleAgentFlowRunsList(req: Request) {
+    if (!(await canViewRuns())) return jsonError(401, 'Please sign in')
+
+    const url = new URL(req.url)
+    const workflowName = url.searchParams.get('workflow') || undefined
+    const status = url.searchParams.get('status') || undefined
+    const cursor = url.searchParams.get('cursor') || undefined
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 25, 1), 100)
+
+    if (workflowName && !(workflowName in AGENT_WORKFLOWS)) return jsonError(400, 'Unknown agent')
+    if (status && !STATUSES.has(status)) return jsonError(400, 'Invalid status')
+
+    try {
+        const world = await getWorld()
+        const page = await world.runs.list({
+            workflowName,
+            status: status as 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | undefined,
+            pagination: { limit, cursor, sortOrder: 'desc' },
+            resolveData: 'none',
+        })
+        return Response.json(
+            {
+                agents: AGENT_WORKFLOWS,
+                runs: page.data.map((r) => ({
+                    runId: r.runId,
+                    agent: agentLabel(r.workflowName),
+                    status: r.status,
+                    createdAt: iso(r.createdAt),
+                    startedAt: iso(r.startedAt),
+                    completedAt: iso(r.completedAt),
+                    error: errorMessage(r.error, r.errorCode),
+                })),
+                cursor: page.cursor,
+                hasMore: page.hasMore,
+            },
+            noStore,
+        )
+    } catch (err) {
+        console.error('[agent-flow-runs] list failed:', err)
+        return jsonError(502, 'Could not load runs. Please try again.')
+    }
+}
+
+// GET /api/agent-flow-runs/:runId — one run and its steps, in order
+export async function handleAgentFlowRunGet(_req: Request, { params }: RunParams) {
+    if (!(await canViewRuns())) return jsonError(401, 'Please sign in')
+    const { runId } = await params
+    if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
+
+    try {
+        const world = await getWorld()
+
+        let run
+        try {
+            run = await world.runs.get(runId, { resolveData: 'none' })
+        } catch (err) {
+            if ((err as Error)?.name?.includes('NotFound')) {
+                console.warn('[agent-flow-runs] run not found:', runId, (err as Error).name, (err as Error).message)
+                return jsonError(404, 'Run not found')
+            }
+            throw err
+        }
+
+        // Steps come in pages; read up to MAX_STEP_PAGES pages, oldest first
+        const steps = []
+        let cursor: string | undefined
+        for (let i = 0; i < MAX_STEP_PAGES; i++) {
+            const page = await world.steps.list({
+                runId,
+                pagination: { limit: 100, cursor, sortOrder: 'asc' },
+                resolveData: 'none',
+            })
+            steps.push(...page.data)
+            if (!page.hasMore || !page.cursor) break
+            cursor = page.cursor
+        }
+
+        return Response.json(
+            {
+                run: {
+                    runId: run.runId,
+                    agent: agentLabel(run.workflowName),
+                    status: run.status,
+                    createdAt: iso(run.createdAt),
+                    startedAt: iso(run.startedAt),
+                    completedAt: iso(run.completedAt),
+                    error: errorMessage(run.error, run.errorCode),
+                },
+                steps: steps.map((s) => ({
+                    stepId: s.stepId,
+                    name: shortName(s.stepName),
+                    status: s.status,
+                    attempt: s.attempt,
+                    createdAt: iso(s.createdAt),
+                    startedAt: iso(s.startedAt),
+                    completedAt: iso(s.completedAt),
+                    error: errorMessage(s.error),
+                })),
+            },
+            noStore,
+        )
+    } catch (err) {
+        console.error('[agent-flow-runs] get failed:', runId, err)
+        return jsonError(502, 'Could not load this run. Please try again.')
+    }
+}
