@@ -1,0 +1,112 @@
+/* Workflow SDK timeline (web-shared) colours mapped to our DS theme, so it follows light/dark and theme changes */
+:root,
+.dark {
+  /* Backgrounds and greys: our text colour mixed into our background */
+  --ds-background-100: var(--background);
+  --ds-background-200: color-mix(in oklab, var(--foreground) 3%, var(--background));
+
+  --ds-gray-100: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --ds-gray-200: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --ds-gray-300: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --ds-gray-400: color-mix(in oklab, var(--foreground) 14%, var(--background));
+  --ds-gray-500: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --ds-gray-600: color-mix(in oklab, var(--foreground) 40%, var(--background));
+  --ds-gray-700: color-mix(in oklab, var(--foreground) 52%, var(--background));
+  --ds-gray-800: color-mix(in oklab, var(--foreground) 60%, var(--background));
+  --ds-gray-900: color-mix(in oklab, var(--foreground) 72%, var(--background));
+  --ds-gray-1000: var(--foreground);
+
+  --ds-gray-alpha-100: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --ds-gray-alpha-200: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --ds-gray-alpha-300: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --ds-gray-alpha-400: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --ds-gray-alpha-500: color-mix(in oklab, var(--foreground) 21%, transparent);
+  --ds-gray-alpha-600: color-mix(in oklab, var(--foreground) 34%, transparent);
+  --ds-gray-alpha-700: color-mix(in oklab, var(--foreground) 44%, transparent);
+  --ds-gray-alpha-800: color-mix(in oklab, var(--foreground) 51%, transparent);
+  --ds-gray-alpha-900: color-mix(in oklab, var(--foreground) 70%, transparent);
+  --ds-gray-alpha-1000: color-mix(in oklab, var(--foreground) 91%, transparent);
+
+  /* Accent families: 100–600 tints of our colour, 700 the colour itself, 800–1000 darker for text */
+  --ds-green-100: color-mix(in oklab, var(--success) 8%, var(--background));
+  --ds-green-200: color-mix(in oklab, var(--success) 14%, var(--background));
+  --ds-green-300: color-mix(in oklab, var(--success) 22%, var(--background));
+  --ds-green-400: color-mix(in oklab, var(--success) 32%, var(--background));
+  --ds-green-500: color-mix(in oklab, var(--success) 45%, var(--background));
+  --ds-green-600: color-mix(in oklab, var(--success) 65%, var(--background));
+  --ds-green-700: var(--success);
+  --ds-green-800: color-mix(in oklab, var(--success) 88%, var(--foreground));
+  --ds-green-900: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  --ds-green-1000: color-mix(in oklab, var(--success) 45%, var(--foreground));
+
+  --ds-blue-100: color-mix(in oklab, var(--info) 8%, var(--background));
+  --ds-blue-200: color-mix(in oklab, var(--info) 14%, var(--background));
+  --ds-blue-300: color-mix(in oklab, var(--info) 22%, var(--background));
+  --ds-blue-400: color-mix(in oklab, var(--info) 32%, var(--background));
+  --ds-blue-500: color-mix(in oklab, var(--info) 45%, var(--background));
+  --ds-blue-600: color-mix(in oklab, var(--info) 65%, var(--background));
+  --ds-blue-700: var(--info);
+  --ds-blue-800: color-mix(in oklab, var(--info) 88%, var(--foreground));
+  --ds-blue-900: color-mix(in oklab, var(--info) 70%, var(--foreground));
+  --ds-blue-1000: color-mix(in oklab, var(--info) 45%, var(--foreground));
+
+  --ds-red-100: color-mix(in oklab, var(--destructive) 8%, var(--background));
+  --ds-red-200: color-mix(in oklab, var(--destructive) 14%, var(--background));
+  --ds-red-300: color-mix(in oklab, var(--destructive) 22%, var(--background));
+  --ds-red-400: color-mix(in oklab, var(--destructive) 32%, var(--background));
+  --ds-red-500: color-mix(in oklab, var(--destructive) 45%, var(--background));
+  --ds-red-600: color-mix(in oklab, var(--destructive) 65%, var(--background));
+  --ds-red-700: var(--destructive);
+  --ds-red-800: color-mix(in oklab, var(--destructive) 88%, var(--foreground));
+  --ds-red-900: color-mix(in oklab, var(--destructive) 70%, var(--foreground));
+  --ds-red-1000: color-mix(in oklab, var(--destructive) 45%, var(--foreground));
+
+  --ds-amber-100: color-mix(in oklab, var(--warning) 8%, var(--background));
+  --ds-amber-200: color-mix(in oklab, var(--warning) 14%, var(--background));
+  --ds-amber-300: color-mix(in oklab, var(--warning) 22%, var(--background));
+  --ds-amber-400: color-mix(in oklab, var(--warning) 32%, var(--background));
+  --ds-amber-500: color-mix(in oklab, var(--warning) 45%, var(--background));
+  --ds-amber-600: color-mix(in oklab, var(--warning) 65%, var(--background));
+  --ds-amber-700: var(--warning);
+  --ds-amber-800: color-mix(in oklab, var(--warning) 88%, var(--foreground));
+  --ds-amber-900: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+  --ds-amber-1000: color-mix(in oklab, var(--warning) 45%, var(--foreground));
+
+  --ds-purple-100: color-mix(in oklab, var(--chart-4) 8%, var(--background));
+  --ds-purple-200: color-mix(in oklab, var(--chart-4) 14%, var(--background));
+  --ds-purple-300: color-mix(in oklab, var(--chart-4) 22%, var(--background));
+  --ds-purple-400: color-mix(in oklab, var(--chart-4) 32%, var(--background));
+  --ds-purple-500: color-mix(in oklab, var(--chart-4) 45%, var(--background));
+  --ds-purple-600: color-mix(in oklab, var(--chart-4) 65%, var(--background));
+  --ds-purple-700: var(--chart-4);
+  --ds-purple-800: color-mix(in oklab, var(--chart-4) 88%, var(--foreground));
+  --ds-purple-900: color-mix(in oklab, var(--chart-4) 70%, var(--foreground));
+  --ds-purple-1000: color-mix(in oklab, var(--chart-4) 45%, var(--foreground));
+
+  --ds-teal-100: color-mix(in oklab, var(--chart-2) 8%, var(--background));
+  --ds-teal-200: color-mix(in oklab, var(--chart-2) 14%, var(--background));
+  --ds-teal-300: color-mix(in oklab, var(--chart-2) 22%, var(--background));
+  --ds-teal-400: color-mix(in oklab, var(--chart-2) 32%, var(--background));
+  --ds-teal-500: color-mix(in oklab, var(--chart-2) 45%, var(--background));
+  --ds-teal-600: color-mix(in oklab, var(--chart-2) 65%, var(--background));
+  --ds-teal-700: var(--chart-2);
+  --ds-teal-800: color-mix(in oklab, var(--chart-2) 88%, var(--foreground));
+  --ds-teal-900: color-mix(in oklab, var(--chart-2) 70%, var(--foreground));
+  --ds-teal-1000: color-mix(in oklab, var(--chart-2) 45%, var(--foreground));
+
+  --ds-pink-100: color-mix(in oklab, var(--chart-5) 8%, var(--background));
+  --ds-pink-200: color-mix(in oklab, var(--chart-5) 14%, var(--background));
+  --ds-pink-300: color-mix(in oklab, var(--chart-5) 22%, var(--background));
+  --ds-pink-400: color-mix(in oklab, var(--chart-5) 32%, var(--background));
+  --ds-pink-500: color-mix(in oklab, var(--chart-5) 45%, var(--background));
+  --ds-pink-600: color-mix(in oklab, var(--chart-5) 65%, var(--background));
+  --ds-pink-700: var(--chart-5);
+  --ds-pink-800: color-mix(in oklab, var(--chart-5) 88%, var(--foreground));
+  --ds-pink-900: color-mix(in oklab, var(--chart-5) 70%, var(--foreground));
+  --ds-pink-1000: color-mix(in oklab, var(--chart-5) 45%, var(--foreground));
+
+  /* Focus ring and shadows in our colours */
+  --ds-focus-color: var(--ring);
+  --ds-shadow-border-base: 0 0 0 1px var(--border);
+  --ds-shadow-border-inset: inset 0 0 0 1px var(--border);
+}

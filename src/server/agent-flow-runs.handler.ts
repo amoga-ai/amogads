@@ -167,3 +167,83 @@ export async function handleAgentFlowRunGet(_req: Request, { params }: RunParams
         return jsonError(502, 'Could not load this run. Please try again.')
     }
 }
+
+const isNotFound = (err: unknown) => Boolean((err as Error)?.name?.includes('NotFound'))
+const MAX_EVENT_PAGES = 10 // up to 5,000 events per run
+
+// Makes world records safe for the browser: binary data dropped, errors as text, hook tokens (they contain emails) removed
+function sanitize(value: unknown, depth = 0): unknown {
+    if (value == null || depth > 20 || value instanceof Date) return value
+    if (value instanceof Uint8Array) return undefined
+    if (Array.isArray(value)) return value.map((v) => sanitize(v, depth + 1))
+    if (typeof value !== 'object') return value
+    const out: Record<string, unknown> = {}
+    for (const [key, v] of Object.entries(value)) {
+        if (key === 'token' || key === 'encryptionPublicKey') continue
+        if (key === 'error') {
+            const message = errorMessage(v)
+            if (message) out.error = { message }
+            continue
+        }
+        out[key] = sanitize(v, depth + 1)
+    }
+    return out
+}
+
+// GET /api/agent-flow-runs/:runId/trace — the run and its full event log, for the Timeline tab
+export async function handleAgentFlowRunTrace(_req: Request, { params }: RunParams) {
+    if (!(await canViewRuns())) return jsonError(401, 'Please sign in')
+    const { runId } = await params
+    if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
+
+    try {
+        const world = await getWorld()
+        let run
+        try {
+            run = await world.runs.get(runId, { resolveData: 'none' })
+        } catch (err) {
+            if (isNotFound(err)) return jsonError(404, 'Run not found')
+            throw err
+        }
+
+        const events: unknown[] = []
+        let cursor: string | undefined
+        let truncated = false
+        for (let i = 0; i < MAX_EVENT_PAGES; i++) {
+            const page = await world.events.list({
+                runId,
+                pagination: { limit: 500, cursor, sortOrder: 'asc' },
+                resolveData: 'none',
+            })
+            events.push(...page.data)
+            if (!page.hasMore || !page.cursor) break
+            cursor = page.cursor
+            truncated = i === MAX_EVENT_PAGES - 1
+        }
+
+        return Response.json({ run: sanitize(run), events: sanitize(events), truncated }, noStore)
+    } catch (err) {
+        console.error('[agent-flow-runs] trace failed:', runId, err)
+        return jsonError(502, 'Could not load the timeline. Please try again.')
+    }
+}
+
+type StepParams = { params: Promise<{ runId: string; stepId: string }> }
+
+// GET /api/agent-flow-runs/:runId/steps/:stepId — one step's details when a bar is clicked (no inputs/outputs)
+export async function handleAgentFlowStepGet(_req: Request, { params }: StepParams) {
+    if (!(await canViewRuns())) return jsonError(401, 'Please sign in')
+    const { runId, stepId } = await params
+    if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
+    if (typeof stepId !== 'string' || !RUN_ID.test(stepId)) return jsonError(400, 'Invalid step id')
+
+    try {
+        const world = await getWorld()
+        const step = await world.steps.get(runId, stepId, { resolveData: 'none' })
+        return Response.json(sanitize(step), noStore)
+    } catch (err) {
+        if (isNotFound(err)) return jsonError(404, 'Step not found')
+        console.error('[agent-flow-runs] step failed:', runId, stepId, err)
+        return jsonError(502, 'Could not load this step. Please try again.')
+    }
+}

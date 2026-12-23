@@ -1,10 +1,18 @@
 'use client'
-// RunDetailSheet.tsx: Side panel with one run's summary and its steps in order (status, duration, retries, errors).
+// RunDetailSheet.tsx: Side panel with one run's summary, its steps in order, and the timeline tab.
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Button } from '@/design-system/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/design-system/components/ui/sheet'
 import { Skeleton } from '@/design-system/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/design-system/components/ui/tabs'
 import { formatDate, formatDuration, StatusBadge, type RunSummary, type StepSummary } from '../shared'
+
+// The timeline (and the web-shared package) loads only when its tab is opened
+const RunTimeline = dynamic(() => import('./RunTimeline').then((m) => m.RunTimeline), {
+  ssr: false,
+  loading: () => <Skeleton className='h-80 w-full' />,
+})
 
 type Detail = { run: RunSummary; steps: StepSummary[] }
 
@@ -12,6 +20,7 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
   const [data, setData] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const [tab, setTab] = useState('steps')
 
   // Loads the run when the panel opens; cancels if it closes or another run is opened
   useEffect(() => {
@@ -19,6 +28,7 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
     const controller = new AbortController()
     setData(null)
     setError(null)
+    setTab('steps')
     fetch(`/api/agent-flow-runs/${encodeURIComponent(runId)}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (res) => {
         const body = await res.json().catch(() => ({}))
@@ -35,7 +45,7 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
 
   return (
     <Sheet open={Boolean(runId)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className='w-full overflow-y-auto sm:max-w-xl'>
+      <SheetContent className={`w-full overflow-y-auto ${tab === 'timeline' ? 'sm:max-w-5xl' : 'sm:max-w-xl'}`}>
         <SheetHeader>
           <SheetTitle>{run?.agent ?? 'Run details'}</SheetTitle>
           <SheetDescription className='break-all font-mono text-xs'>{runId}</SheetDescription>
@@ -60,7 +70,7 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
             </div>
           )}
 
-          {run && (
+          {run && runId && (
             <>
               <dl className='grid grid-cols-2 gap-3 rounded-lg border border-border p-3 text-sm'>
                 <div>
@@ -87,31 +97,41 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
                 )}
               </dl>
 
-              <section aria-label='Steps'>
-                <h3 className='mb-2 text-sm font-medium'>Steps</h3>
-                {data.steps.length === 0 ? (
-                  <p className='text-sm text-muted-foreground'>No steps recorded yet.</p>
-                ) : (
-                  <ol className='flex flex-col divide-y divide-border rounded-lg border border-border'>
-                    {data.steps.map((step, i) => (
-                      <li key={step.stepId} className='flex flex-col gap-1 p-3'>
-                        <div className='flex items-center justify-between gap-2'>
-                          <span className='truncate font-mono text-sm'>
-                            <span className='mr-2 text-muted-foreground'>{i + 1}.</span>
-                            {step.name}
-                          </span>
-                          <StatusBadge status={step.status} />
-                        </div>
-                        <div className='flex gap-3 text-xs text-muted-foreground'>
-                          <span>{formatDuration(step.startedAt, step.completedAt)}</span>
-                          {step.attempt > 1 && <span>{step.attempt} attempts</span>}
-                        </div>
-                        {step.error && <p className='text-xs text-destructive'>{step.error}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
+              <Tabs value={tab} onValueChange={setTab}>
+                <TabsList>
+                  <TabsTrigger value='steps'>Steps</TabsTrigger>
+                  <TabsTrigger value='timeline'>Timeline</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value='steps' className='mt-3'>
+                  {data.steps.length === 0 ? (
+                    <p className='text-sm text-muted-foreground'>No steps recorded yet.</p>
+                  ) : (
+                    <ol className='flex flex-col divide-y divide-border rounded-lg border border-border'>
+                      {data.steps.map((step, i) => (
+                        <li key={step.stepId} className='flex flex-col gap-1 p-3'>
+                          <div className='flex items-center justify-between gap-2'>
+                            <span className='truncate font-mono text-sm'>
+                              <span className='mr-2 text-muted-foreground'>{i + 1}.</span>
+                              {step.name}
+                            </span>
+                            <StatusBadge status={step.status} />
+                          </div>
+                          <div className='flex gap-3 text-xs text-muted-foreground'>
+                            <span>{formatDuration(step.startedAt, step.completedAt)}</span>
+                            {step.attempt > 1 && <span>{step.attempt} attempts</span>}
+                          </div>
+                          {step.error && <p className='text-xs text-destructive'>{step.error}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </TabsContent>
+
+                <TabsContent value='timeline' className='mt-3'>
+                  <RunTimeline runId={runId} />
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </div>

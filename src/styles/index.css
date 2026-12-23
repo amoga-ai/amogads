@@ -2,6 +2,10 @@
 
 @plugin '@tailwindcss/typography';
 @import './theme.css';
+/* Workflow SDK timeline (web-shared): compiled with our Tailwind theme, colours mapped to our DS in workflow-timeline.css */
+@import '@workflow/web-shared/styles.css';
+@import './workflow-timeline.css';
+@source '../../node_modules/@workflow/web-shared/dist';
 
 @custom-variant dark (&:is(.dark, .dark *));
 
