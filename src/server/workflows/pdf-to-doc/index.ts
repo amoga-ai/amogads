@@ -10,7 +10,8 @@ export type ConvertEvent = { action: 'convert' }
 // Only the same user can wake their own run: the server builds this from the session, never from the browser
 export const convertHookToken = (runId: string, userId: string) => `pdf-to-doc:${runId}:${userId}`
 
-const MAX_POLLS = 60 // ~10 minutes (each check waits up to 10 s)
+const POLL_INTERVAL = '3s' // pause between Docling checks (workflow sleep: costs nothing while waiting)
+const MAX_CONVERT_MS = 10 * 60_000 // give up after 10 minutes of real time
 const GENERIC_ERROR = 'Conversion failed. Please try again or check if the PDF is corrupted.'
 
 const card = (runId: string, data: PdfToDocData): UIMessageChunk => ({
@@ -59,23 +60,27 @@ export async function pdfToDoc(input: PdfToDocInput) {
         await emit(writable, [card(runId, { stage: 'converting', source, progress: 10, message: 'Sending to converter…' })])
         const taskId = await startDocling(source.key, source.name)
 
-        let finished = false
-        for (let i = 0; i < MAX_POLLS && !finished; i++) {
+        // Poll Docling every few seconds until done; the limit is real time, not a number of polls
+        const convertStart = Date.now() // deterministic inside workflows (replays see the same value)
+        let lastShown = ''
+        while (true) {
             const { status, error } = await checkDocling(taskId)
-            if (status === 'success') finished = true
-            else if (status === 'failure') throw new FatalError(error ? `Conversion failed: ${error}` : GENERIC_ERROR)
-            else {
-                await emit(writable, [
-                    card(runId, {
-                        stage: 'converting',
-                        source,
-                        progress: Math.min(20 + i * 2, 75),
-                        message: status === 'pending' ? 'Waiting in queue…' : 'Reading PDF structure…',
-                    }),
-                ])
+            if (status === 'success') break
+            if (status === 'failure') throw new FatalError(error ? `Conversion failed: ${error}` : GENERIC_ERROR)
+
+            const elapsed = Date.now() - convertStart
+            if (elapsed > MAX_CONVERT_MS) throw new FatalError('Conversion took too long. Please try again.')
+
+            // Update the card only when what it shows changes (message, or progress in 5% steps)
+            const message = status === 'pending' ? 'Waiting in queue…' : 'Reading PDF structure…'
+            const progress = 20 + Math.min(55, Math.floor(elapsed / 10_000) * 5)
+            if (`${message}|${progress}` !== lastShown) {
+                lastShown = `${message}|${progress}`
+                await emit(writable, [card(runId, { stage: 'converting', source, progress, message })])
             }
+
+            await sleep(POLL_INTERVAL)
         }
-        if (!finished) throw new FatalError('Conversion took too long. Please try again.')
 
         // 5. Keep the JSON, build the Word file, show the result
         await emit(writable, [card(runId, { stage: 'converting', source, progress: 85, message: 'Creating Word document…' })])
