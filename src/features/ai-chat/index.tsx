@@ -1,16 +1,21 @@
 'use client'
+// index.tsx: The AI chat page: agent selector, chat with workflow/AG-UI agents, PDF upload for the PDF to Doc agent, and the artifact panel.
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useChat } from '@ai-sdk/react'
+import { toast } from 'sonner'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
 import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
+import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
+import type { PdfToDocData } from '@/server/workflows/pdf-to-doc/files'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
 import { ArtifactPanel } from './components/ArtifactPanel'
 import {
   AgentApproval,
   AgentToolResult,
+  FileArtifact,
   Message,
   SpeechRecognition,
   SpeechRecognitionEvent,
@@ -18,14 +23,19 @@ import {
 } from './types'
 import agents from '../../config/agents.json'
 
-// Turns a useChat message into the Message shape the existing MessageList shows, with the agent's question and tool results.
+// Same limit as the server (src/server/workflows/pdf-to-doc/files.ts); checked here only for quick feedback
+const MAX_PDF_BYTES = 20 * 1024 * 1024
+
+// Turns a useChat message into the Message shape the existing MessageList shows, with the agent's question, tool results and PDF card.
 function toMessage(m: UIMessage, answered: boolean): Message {
   const content = m.parts
     .filter((p) => p.type === 'text')
     .map((p) => (p as { text: string }).text)
-    .join('')
+    .join('\n\n')
   const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
-    const toolParts = m.parts
+  // The PDF to Doc card; the workflow updates this one part as the flow moves on
+  const pdfPart = m.parts.find((p) => p.type === 'data-pdf-to-doc') as { data: PdfToDocData } | undefined
+  const toolParts = m.parts
     .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
     .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
     .map((p) => ({ ...p, toolName: p.toolName ?? p.type.slice(5) }))
@@ -42,20 +52,21 @@ function toMessage(m: UIMessage, answered: boolean): Message {
   const pending = toolParts.find((p) => p.state === 'approval-requested' && p.approval)
   const toolApproval: AgentApproval | undefined = pending
     ? {
-        requestId: pending.approval!.id,
-        prompt: `Approve ${pending.toolName.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}?`,
-        options: [
-          { id: 'approve', label: 'Approve' },
-          { id: 'deny', label: 'Deny' },
-        ],
-        answered: false,
-      }
+      requestId: pending.approval!.id,
+      prompt: `Approve ${pending.toolName.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}?`,
+      options: [
+        { id: 'approve', label: 'Approve' },
+        { id: 'deny', label: 'Deny' },
+      ],
+      answered: false,
+    }
     : undefined
   return {
     role: m.role === 'user' ? 'user' : 'assistant',
     content,
     approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
     tools: tools.length ? tools : undefined,
+    pdfToDoc: pdfPart?.data,
   }
 }
 
@@ -69,7 +80,10 @@ export function AiChat() {
   const [isListening, setIsListening] = useState(false)
   const [isSpeechSupported, setIsSpeechSupported] = useState(true)
   const [artifact, setArtifact] = useState<AgentToolResult | null>(null)
+  const [fileArtifact, setFileArtifact] = useState<FileArtifact | null>(null)
   const [activeMobileTab, setActiveMobileTab] = useState<'chat' | 'artifact'>('chat')
+  const [upload, setUpload] = useState<{ name: string; size: number; progress: number } | null>(null)
+  const uploadRef = useRef<XMLHttpRequest | null>(null)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const accumulatedTranscriptRef = useRef<string>('')
@@ -77,6 +91,8 @@ export function AiChat() {
   const messagesScrollRef = useRef<HTMLDivElement>(null)
 
   const agent = agents.find((a) => a.id === agentId) ?? agents[0]
+  const isPdfAgent = agent.input === 'pdf'
+  const hasArtifact = Boolean(artifact || fileArtifact)
 
   // A new chat id (and so a new agent session) for each agent and each "New chat".
   const chatId = `${agentId}-${chatKey}`
@@ -132,9 +148,13 @@ export function AiChat() {
     return () => document.removeEventListener('click', handleClickOutside)
   }, [showModelDropdown, showToolsDropdown])
 
-  // Sends the typed text; if the agent asked a typed question, it goes as the answer.
+  // Cancels an unfinished upload if the user leaves the page.
+  useEffect(() => () => uploadRef.current?.abort(), [])
+
+  // Sends the typed text; if the agent asked a typed question, it goes as the answer. The PDF agent only takes files.
   const send = useCallback(
     (text?: string) => {
+      if (isPdfAgent) return void toast.info('Attach a PDF with the paperclip to start.')
       const toSend = (text ?? input).trim()
       if (!toSend || busy) return
       sendMessage(
@@ -143,7 +163,58 @@ export function AiChat() {
       )
       setInput('')
     },
-    [input, busy, sendMessage, pendingTextQuestion]
+    [isPdfAgent, input, busy, sendMessage, pendingTextQuestion]
+  )
+
+  // Uploads a PDF straight to MinIO with a signed link from our server, then starts the PDF to Doc run.
+  const uploadPdf = useCallback(
+    async (file: File) => {
+      if (busy || uploadRef.current) return
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+      if (!isPdf) return void toast.error('Invalid file format. Please upload a PDF.')
+      if (file.size === 0 || file.size > MAX_PDF_BYTES) return void toast.error('The file must be smaller than 20 MB.')
+
+      setUpload({ name: file.name, size: file.size, progress: 0 })
+      try {
+        const res = await fetch('/api/workflows/pdf-to-doc/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, size: file.size, contentType: 'application/pdf' }),
+        })
+        const data = (await res.json().catch(() => ({}))) as { key?: string; uploadUrl?: string; error?: string }
+        if (!res.ok || !data.key || !data.uploadUrl) throw new Error(data.error || 'Could not prepare the upload.')
+
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest()
+          uploadRef.current = xhr
+          xhr.open('PUT', data.uploadUrl!)
+          xhr.setRequestHeader('Content-Type', 'application/pdf')
+          xhr.timeout = 5 * 60_000
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) setUpload((u) => u && { ...u, progress: (e.loaded / e.total) * 100 })
+          }
+          xhr.onload = () =>
+            xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status}). Please try again.`))
+          xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'))
+          xhr.ontimeout = () => reject(new Error('Upload timed out. Please try again.'))
+          xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+          xhr.send(file)
+        })
+
+        setUpload((u) => u && { ...u, progress: 100 })
+        const url = `/api/files?key=${encodeURIComponent(data.key)}&name=${encodeURIComponent(file.name)}`
+        void sendMessage({
+          text: `Uploaded ${file.name}`,
+          files: [{ type: 'file', mediaType: 'application/pdf', filename: file.name, url }],
+        })
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') toast.error((err as Error).message || 'Upload failed. Please try again.')
+      } finally {
+        uploadRef.current = null
+        setUpload(null)
+      }
+    },
+    [busy, sendMessage]
   )
 
   // Answers an agent question with one of its buttons.
@@ -161,16 +232,31 @@ export function AiChat() {
 
   // Opens an agent result in the artifact panel (and its tab on mobile).
   const openArtifact = useCallback((tool: AgentToolResult) => {
+    setFileArtifact(null)
     setArtifact(tool)
     setActiveMobileTab('artifact')
   }, [])
 
-  // Starts a new chat session and closes the artifact panel.
-  const resetChat = () => {
-    setChatKey(Date.now())
+  // Opens a PDF or Word file in the artifact panel; an absolute URL so the viewer fetches it with the login cookie.
+  const openFile = useCallback((file: FileArtifact) => {
     setArtifact(null)
+    setFileArtifact({ ...file, url: new URL(file.url, window.location.origin).toString() })
+    setActiveMobileTab('artifact')
+  }, [])
+
+  // Closes the artifact panel.
+  const closeArtifact = useCallback(() => {
+    setArtifact(null)
+    setFileArtifact(null)
     setActiveMobileTab('chat')
-  }
+  }, [])
+
+  // Starts a new chat session, stops any upload and closes the artifact panel.
+  const resetChat = useCallback(() => {
+    uploadRef.current?.abort()
+    setChatKey(Date.now())
+    closeArtifact()
+  }, [closeArtifact])
 
   // Initialize speech recognition safely.
   useEffect(() => {
@@ -239,15 +325,15 @@ export function AiChat() {
       <Main fixed className='p-0'>
         <div className='flex min-h-0 flex-1 w-full overflow-hidden flex-col lg:flex-row'>
           {/* Mobile tabs: switch between the chat and the artifact */}
-          {artifact && (
+          {hasArtifact && (
             <div className='flex lg:hidden border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
               {(['chat', 'artifact'] as const).map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveMobileTab(tab)}
                   className={`flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all duration-200 capitalize ${activeMobileTab === tab
-                      ? 'bg-muted text-primary shadow-sm border border-border'
-                      : 'text-muted-foreground hover:text-foreground'
+                    ? 'bg-muted text-primary shadow-sm border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >
                   {tab}
@@ -258,8 +344,8 @@ export function AiChat() {
 
           {/* Left panel: chat messages and input */}
           <div
-            className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${artifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
-              } ${artifact && activeMobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'}`}>
+            className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
+              } ${hasArtifact && activeMobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'}`}>
             <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-4 py-4'>
               <MessageList
                 messages={shownMessages}
@@ -269,11 +355,24 @@ export function AiChat() {
                 onSelectPrompt={(prompt) => send(prompt)}
                 onAnswer={answer}
                 onOpenArtifact={openArtifact}
+                onOpenFile={openFile}
+                onNewChat={resetChat}
                 messagesEndRef={messagesEndRef}
               />
             </div>
 
             <div className='p-4 border-t border-border bg-background'>
+              {upload && (
+                <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
+                  <FileUploadProgress
+                    fileName={upload.name}
+                    fileSize={upload.size}
+                    progress={upload.progress}
+                    status={upload.progress >= 100 ? 'completed' : 'uploading'}
+                    onCancel={() => uploadRef.current?.abort()}
+                  />
+                </div>
+              )}
               <MessageInput
                 input={input}
                 setInput={setInput}
@@ -295,6 +394,8 @@ export function AiChat() {
                 onSend={() => send()}
                 onVoiceToggle={toggleVoiceInput}
                 onHistorySelect={() => setShowHistory(false)}
+                onFileSelect={isPdfAgent ? uploadPdf : undefined}
+                accept={isPdfAgent ? 'application/pdf,.pdf' : undefined}
                 onClearSources={() => { }}
                 onNewChat={resetChat}
                 inputRef={inputRef}
@@ -303,24 +404,28 @@ export function AiChat() {
                   setAgentId(id)
                   resetChat()
                 }}
-                placeholder={busy ? 'Thinking...' : pendingTextQuestion ? 'Type your answer...' : `Message ${agent.name}...`}
+                placeholder={
+                  isPdfAgent
+                    ? busy
+                      ? 'Working on your file…'
+                      : 'Attach a PDF with the paperclip to convert it to Word'
+                    : busy
+                      ? 'Thinking...'
+                      : pendingTextQuestion
+                        ? 'Type your answer...'
+                        : `Message ${agent.name}...`
+                }
               />
             </div>
           </div>
 
-          {/* Right panel: the artifact area */}
-          {artifact && (
+          {/* Right panel: the artifact area (an agent result or a file) */}
+          {hasArtifact && (
             <div
               className={`w-full lg:w-1/2 min-h-0 flex-1 lg:flex-none lg:h-full bg-muted/10 p-4 lg:p-6 border-t lg:border-t-0 border-border flex-col ${activeMobileTab !== 'artifact' ? 'hidden lg:flex' : 'flex'
                 }`}
             >
-              <ArtifactPanel
-                tool={artifact}
-                onClose={() => {
-                  setArtifact(null)
-                  setActiveMobileTab('chat')
-                }}
-              />
+              <ArtifactPanel tool={artifact ?? undefined} file={fileArtifact ?? undefined} onClose={closeArtifact} />
             </div>
           )}
         </div>

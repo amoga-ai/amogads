@@ -1,5 +1,6 @@
+// MessageList.tsx: The chat's message list: prompt suggestions when empty, each message, and the "thinking" indicator.
 import { Bot } from 'lucide-react'
-import { Message, AgentToolResult } from '../types'
+import { Message, AgentToolResult, FileArtifact } from '../types'
 import { ChatMessage } from './ChatMessage'
 import { PromptSuggestions } from './PromptSuggestions'
 
@@ -12,6 +13,8 @@ interface MessageListProps {
   onOpenPreview?: () => void
   onAnswer?: (requestId: string, optionId: string, label: string) => void
   onOpenArtifact?: (tool: AgentToolResult) => void
+  onOpenFile?: (file: FileArtifact) => void
+  onNewChat?: () => void
   messagesEndRef: React.RefObject<HTMLDivElement | null>
 }
 
@@ -24,6 +27,8 @@ export function MessageList({
   onOpenPreview,
   onAnswer,
   onOpenArtifact,
+  onOpenFile,
+  onNewChat,
   messagesEndRef,
 }: MessageListProps) {
   // Empty State - show Prompt Suggestions
@@ -45,10 +50,10 @@ export function MessageList({
         msg.role === 'assistant' &&
         msg.content.includes('UI generated successfully!')
     )
-  
+
   // Convert back to absolute index in the original array
-  const showPreviewBtnIndex = lastUiMsgIndex !== -1 
-    ? messages.length - 1 - lastUiMsgIndex 
+  const showPreviewBtnIndex = lastUiMsgIndex !== -1
+    ? messages.length - 1 - lastUiMsgIndex
     : -1
 
   return (
@@ -61,6 +66,8 @@ export function MessageList({
           onOpenPreview={onOpenPreview}
           onAnswer={onAnswer}
           onOpenArtifact={onOpenArtifact}
+          onOpenFile={onOpenFile}
+          onNewChat={onNewChat}
           showPreviewBtn={index === showPreviewBtnIndex}
         />
       ))}
@@ -82,10 +89,10 @@ export function MessageList({
                 <span className='w-1.5 h-1.5 bg-primary/70 rounded-full animate-bounce' style={{ animationDelay: '300ms' }}></span>
               </div>
               <span className='text-xs font-medium'>
-                {tool === 'web-search' 
-                  ? 'Searching the web...' 
-                  : tool === 'ui-render' 
-                    ? 'Generating UI components...' 
+                {tool === 'web-search'
+                  ? 'Searching the web...'
+                  : tool === 'ui-render'
+                    ? 'Generating UI components...'
                     : 'Thinking...'}
               </span>
             </div>

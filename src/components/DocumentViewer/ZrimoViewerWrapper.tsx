@@ -31,11 +31,11 @@ export function ZrimoViewerWrapper({ fileUrl, fileName }: ZrimoViewerWrapperProp
         if (!active || !containerRef.current) return
 
         containerRef.current.innerHTML = ''
-        viewerInstance = createViewer({
-          container: containerRef.current,
-          ui: true,
-          fit: 'width',
-        })
+        // Load Zrimo's worker, fonts and assets from our own site (copied to /public/zrimo on install)
+        viewerInstance = createViewer(
+          { container: containerRef.current, ui: true, fit: 'width' },
+          { assetBaseUrl: new URL('/zrimo/', window.location.origin) },
+        )
 
         // Fetch file as blob if string URL or data URL
         let source: any = fileUrl

@@ -1,3 +1,7 @@
+import type { PdfToDocData } from '@/server/workflows/pdf-to-doc/files'
+
+export type FileArtifact = { url: string; name: string }
+
 export type AgentApproval = {
   requestId: string
   prompt: string
@@ -26,6 +30,7 @@ export type Message = {
   images?: string[]
   approval?: AgentApproval
   tools?: AgentToolResult[]
+  pdfToDoc?: PdfToDocData
 }
 
 export interface SpeechRecognitionEvent {

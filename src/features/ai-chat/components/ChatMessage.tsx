@@ -1,8 +1,10 @@
+// ChatMessage.tsx: One chat message: avatar, tool result cards, text, agent questions, the PDF to Doc card and web sources.
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Bot, User, Sparkles } from 'lucide-react'
-import { Message, AgentToolResult } from '../types'
+import { Message, AgentToolResult, FileArtifact } from '../types'
 import { WebSearchUI } from './WebSearchUI'
+import { PdfToDocCard } from './PdfToDocCard'
 import { Button } from '@/design-system/components/ui/button'
 import { PlaygroundRenderer } from '@/lib/render/renderer'
 import { toolResultSpec } from '../json-render/tool-result-spec'
@@ -14,6 +16,8 @@ interface ChatMessageProps {
   showPreviewBtn?: boolean
   onAnswer?: (requestId: string, optionId: string, label: string) => void
   onOpenArtifact?: (tool: AgentToolResult) => void
+  onOpenFile?: (file: FileArtifact) => void
+  onNewChat?: () => void
 }
 
 export function ChatMessage({
@@ -22,7 +26,9 @@ export function ChatMessage({
   onOpenPreview,
   showPreviewBtn = false,
   onAnswer,
-  onOpenArtifact
+  onOpenArtifact,
+  onOpenFile,
+  onNewChat,
 }: ChatMessageProps) {
   const isUser = message.role === 'user'
 
@@ -138,8 +144,13 @@ export function ChatMessage({
           )}
         </div>
 
+        {/* PDF to Doc agent: file card with Convert, progress and the converted file */}
+        {!isUser && message.pdfToDoc && onOpenFile && (
+          <PdfToDocCard data={message.pdfToDoc} onOpenFile={onOpenFile} onNewChat={onNewChat} />
+        )}
+
         {/* Resources attached to assistant message */}
-        {!isUser && (message.sources?.length || message.images?.length) && (
+        {!isUser && Boolean(message.sources?.length || message.images?.length) && (
           <WebSearchUI
             sources={message.sources || []}
             images={message.images || []}

@@ -40,6 +40,7 @@ interface MessageInputProps {
   onClearSources: () => void
   onNewChat?: () => void
   onFileSelect?: (file: File) => void
+  accept?: string
   inputRef: React.RefObject<HTMLTextAreaElement | null>
   agentId?: string
   setAgentId?: (id: string) => void
@@ -70,6 +71,7 @@ export function MessageInput({
   onClearSources,
   onNewChat,
   onFileSelect,
+  accept,
   inputRef,
   agentId,
   setAgentId,
@@ -142,6 +144,7 @@ export function MessageInput({
                 </button>
                 <input
                   ref={fileInputRef}
+                  accept={accept}
                   type='file'
                   className='hidden'
                   onChange={(e) => {
