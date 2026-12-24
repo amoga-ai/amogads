@@ -4,6 +4,7 @@ import { AGENT_CHANNEL_HEADER, type AgentSettings } from '../types'
 import { getUserId, jsonError } from '@/server/files.handler'
 import { pdfToDocServer } from '../pdf-to-doc/server'
 import { getWorld } from 'workflow/runtime'
+import { commerceAnalystServer } from '../commerce-analyst/server'
 
 export type Channel = 'web' | 'link' | 'api' | 'slack' | 'telegram'
 
@@ -27,6 +28,7 @@ export interface InternalAgentServer {
 // internal.workflow in agent.json → that agent's server code (one line per internal agent)
 const SERVERS: Readonly<Record<string, InternalAgentServer>> = {
     'pdf-to-doc': pdfToDocServer,
+    'commerce-analyst': commerceAnalystServer,
 }
 
 const RUN_ID = /^[\w-]{8,100}$/
@@ -38,7 +40,7 @@ type Opened = { server: InternalAgentServer; ctx: AgentContext }
 
 // Which surface sent the request: the agent's own page sends "link"; anything else counts as AI Chat ("web")
 function channelOf(req: Request): Channel {
-  return req.headers.get(AGENT_CHANNEL_HEADER) === 'link' ? 'link' : 'web'
+    return req.headers.get(AGENT_CHANNEL_HEADER) === 'link' ? 'link' : 'web'
 }
 
 // The checks every request goes through, in this order
@@ -62,7 +64,7 @@ async function open(id: unknown, channel: Channel | null): Promise<Opened | Resp
         return jsonError(503, `${agent.name} is not set up yet. Please try again later.`)
     }
     const ch: Channel = channel ?? 'web'
-  return { server, ctx: { agent, userId, channel: ch, runAttributes: { agentId: agent.id, channel: ch, userId } } }
+    return { server, ctx: { agent, userId, channel: ch, runAttributes: { agentId: agent.id, channel: ch, userId } } }
 }
 
 // Same checks plus a valid run id that belongs to this user and this agent, for /runs/:runId routes

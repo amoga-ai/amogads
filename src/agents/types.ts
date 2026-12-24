@@ -54,19 +54,37 @@ const baseFields = {
     env: z.array(envName).default([]),
 }
 
+// AI settings: "none" for fixed-step agents; "model" for AI agents (model name from modelEnv, else defaultModel)
+const aiSchema = z
+    .object({
+        mode: z.enum(['none', 'model']),
+        provider: z.enum(['openrouter']).optional(),
+        modelEnv: envName.optional(),
+        defaultModel: z.string().min(1).max(120).optional(),
+        prompt: z.string().regex(/^prompts\/[a-z0-9-]+\.md$/, 'Use a file in prompts/, e.g. prompts/system.md').optional(),
+        parallelToolCalls: z.boolean().default(false),
+        maxSteps: z.number().int().min(1).max(25).default(10),
+    })
+    .strict()
+
+// An MCP server the agent uses. Its tools reach the model as <name>_<tool>. URL and token are env names, never values.
+const mcpServerSchema = z
+    .object({
+        name: z.string().regex(/^[a-z][a-z0-9]{1,20}$/, 'Use lowercase letters and numbers, e.g. woo'),
+        urlEnv: envName,
+        tokenEnv: envName.optional(),
+        allow: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).min(1).max(50),
+        timeoutMs: z.number().int().min(1_000).max(120_000).default(30_000),
+    })
+    .strict()
+
 const internalAgentSchema = z
     .object({
         ...baseFields,
         type: z.literal('internal'),
         internal: z.object({ workflow: z.string().min(1) }).strict(),
-        ai: z
-            .object({
-                mode: z.enum(['none', 'model']),
-                provider: z.string().min(1).optional(),
-                modelEnv: envName.optional(),
-            })
-            .strict()
-            .default({ mode: 'none' }),
+        ai: aiSchema.default({ mode: 'none', parallelToolCalls: false, maxSteps: 10 }),
+        mcp: z.array(mcpServerSchema).max(5).default([]),
     })
     .strict()
 
@@ -98,8 +116,34 @@ export const AgentSettingsSchema = z
         if (agent.chat.input === 'file' && agent.chat.accept.length === 0) {
             ctx.addIssue({ code: 'custom', path: ['chat', 'accept'], message: 'File input needs at least one allowed file type' })
         }
-        if (agent.type === 'internal' && agent.ai.mode === 'model' && !agent.ai.modelEnv) {
-            ctx.addIssue({ code: 'custom', path: ['ai', 'modelEnv'], message: 'AI agents need the env name of their model' })
+        // AI and MCP settings of internal agents
+        if (agent.type === 'internal') {
+            const { ai, mcp, env } = agent
+            if (ai.mode === 'model') {
+                if (!ai.provider) ctx.addIssue({ code: 'custom', path: ['ai', 'provider'], message: 'AI agents need a provider' })
+                if (!ai.prompt) ctx.addIssue({ code: 'custom', path: ['ai', 'prompt'], message: 'AI agents need a prompt file' })
+                if (!ai.modelEnv && !ai.defaultModel) {
+                    ctx.addIssue({ code: 'custom', path: ['ai'], message: 'AI agents need modelEnv or defaultModel' })
+                }
+                if (ai.provider === 'openrouter' && !env.includes('OPENROUTER_API_KEY')) {
+                    ctx.addIssue({ code: 'custom', path: ['env'], message: 'OpenRouter agents must list OPENROUTER_API_KEY in env' })
+                }
+            }
+            if (mcp.length && ai.mode !== 'model') {
+                ctx.addIssue({ code: 'custom', path: ['mcp'], message: 'MCP servers need an AI agent (ai.mode "model")' })
+            }
+            const names = new Set<string>()
+            mcp.forEach((server, i) => {
+                if (names.has(server.name)) ctx.addIssue({ code: 'custom', path: ['mcp', i, 'name'], message: `Duplicate MCP server "${server.name}"` })
+                names.add(server.name)
+                // Listing them in env makes the door refuse requests (503) when they are not set
+                for (const key of ['urlEnv', 'tokenEnv'] as const) {
+                    const name = server[key]
+                    if (name && !env.includes(name)) {
+                        ctx.addIssue({ code: 'custom', path: ['mcp', i, key], message: `${name} must also be listed in env` })
+                    }
+                }
+            })
         }
         if (agent.type === 'external' && agent.external.auth.type === 'basic' && !(agent.external.auth.userEnv && agent.external.auth.passwordEnv)) {
             ctx.addIssue({ code: 'custom', path: ['external', 'auth'], message: 'Basic auth needs userEnv and passwordEnv' })

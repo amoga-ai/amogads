@@ -1,0 +1,67 @@
+{
+    "id": "commerce-analyst",
+    "name": "Commerce Analyst",
+    "description": "AI analyst for the WooCommerce store: sales, orders, products, customers and coupons (read-only).",
+    "version": "0.1.0",
+    "status": "enabled",
+    "type": "internal",
+    "internal": {
+        "workflow": "commerce-analyst"
+    },
+    "ai": {
+        "mode": "model",
+        "provider": "openrouter",
+        "modelEnv": "COMMERCE_ANALYST_MODEL",
+        "defaultModel": "qwen/qwen3.6-flash",
+        "prompt": "prompts/system.md",
+        "parallelToolCalls": false,
+        "maxSteps": 8
+    },
+    "mcp": [
+        {
+            "name": "woo",
+            "urlEnv": "WOO_MCP_URL",
+            "tokenEnv": "WOO_MCP_TOKEN",
+            "allow": [
+                "get_sales_report",
+                "get_orders_report",
+                "list_orders",
+                "get_products_report",
+                "get_customers_report",
+                "get_coupons_report"
+            ],
+            "timeoutMs": 30000
+        }
+    ],
+    "chat": {
+        "welcome": "Hi, I'm the Commerce Analyst. Ask me about sales, orders, products, customers or coupons.",
+        "placeholder": "Ask about sales, orders, products…",
+        "input": "text",
+        "accept": [],
+        "presets": []
+    },
+    "ui": {
+        "mode": "fixed"
+    },
+    "layout": {
+        "showAgentSwitcher": false,
+        "showInSidebar": true
+    },
+    "channels": {
+        "web": true,
+        "link": true,
+        "api": false,
+        "slack": false,
+        "telegram": false
+    },
+    "limits": {
+        "maxRunMinutes": 5,
+        "waitForUserHours": 1,
+        "maxFileMb": 0
+    },
+    "env": [
+        "OPENROUTER_API_KEY",
+        "WOO_MCP_URL",
+        "WOO_MCP_TOKEN"
+    ]
+}

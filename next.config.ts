@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ['@cle-does-things/pdfitdown', 'pdfjs-dist', 'canvas'],
+   // Agent prompt files are read at runtime by workflow steps, so include them in the server bundle
+  outputFileTracingIncludes: {
+    '/**': ['./src/agents/*/prompts/**'],
+    '/.well-known/workflow/v1/step': ['./src/agents/*/prompts/**'],
+  },
   turbopack: {
     resolveAlias: {
       canvas: './src/lib/empty-module.js',
