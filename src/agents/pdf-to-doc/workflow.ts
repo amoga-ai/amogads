@@ -1,7 +1,7 @@
 // PDF to Doc workflow (no AI): verify upload → wait for "Convert" → Docling → save JSON → build .docx → show result.
 import type { UIMessageChunk } from 'ai'
 import { createHook, FatalError, getWorkflowMetadata, getWritable, sleep } from 'workflow'
-import { filesFor, type FileRef, type PdfToDocData } from './files'
+import { filesFor, type FileRef, type PdfToDocData } from './lib/files'
 import { buildDocx, checkDocling, emit, saveDoclingJson, startDocling, verifyPdf } from './steps'
 
 export type PdfToDocInput = { userId: string; file: { key: string; name: string } }

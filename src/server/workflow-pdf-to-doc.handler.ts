@@ -3,8 +3,8 @@ import { createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { getRun, resumeHook, start } from 'workflow/api'
 import { createUploadUrl } from './storage'
 import { getUserId, jsonError, storageErrorResponse } from './files.handler'
-import { convertHookToken, pdfToDoc } from './workflows/pdf-to-doc'
-import { filesFor, isOwnPdfKey, MAX_PDF_BYTES, PDF_TYPE, userFolder } from './workflows/pdf-to-doc/files'
+import { convertHookToken, pdfToDoc } from '@/agents/pdf-to-doc/workflow'
+import { filesFor, isOwnPdfKey, MAX_PDF_BYTES, PDF_TYPE, userFolder } from '@/agents/pdf-to-doc/lib/files'
 
 const RUN_ID = /^[\w-]{8,100}$/
 

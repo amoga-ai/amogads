@@ -4,8 +4,8 @@ import { getUserId, jsonError } from './files.handler'
 
 // Known internal agent workflows (exact workflow names, as stored) → names shown on the page
 export const AGENT_WORKFLOWS: Record<string, string> = {
-    'workflow//./src/server/workflows/flight/index//flightChat': 'AI SDK Workflow Flight',
     'workflow//./src/server/workflows/pdf-to-doc/index//pdfToDoc': 'PDF to Doc',
+    'workflow//./src/agents/pdf-to-doc/workflow//pdfToDoc': 'PDF to Doc',
 }
 
 const STATUSES = new Set(['pending', 'running', 'completed', 'failed', 'cancelled'])

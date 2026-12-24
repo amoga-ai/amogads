@@ -8,7 +8,7 @@ import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
-import type { PdfToDocData } from '@/server/workflows/pdf-to-doc/files'
+import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
 import { ArtifactPanel } from './components/ArtifactPanel'
@@ -23,7 +23,7 @@ import {
 } from './types'
 import agents from '../../config/agents.json'
 
-// Same limit as the server (src/server/workflows/pdf-to-doc/files.ts); checked here only for quick feedback
+// Same limit as the server (src/agents/pdf-to-doc/lib/files.ts); checked here only for quick feedback
 const MAX_PDF_BYTES = 20 * 1024 * 1024
 
 // Turns a useChat message into the Message shape the existing MessageList shows, with the agent's question, tool results and PDF card.

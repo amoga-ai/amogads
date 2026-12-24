@@ -398,6 +398,9 @@ importers:
       pdfjs-dist:
         specifier: ^3.11.174
         version: 3.11.174(supports-color@8.1.1)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       platejs:
         specifier: ^53.5.8
         version: 53.5.8(@types/lodash@4.17.25)(@types/react@19.3.0)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -543,6 +546,9 @@ importers:
       '@types/object-hash':
         specifier: ^3.0.6
         version: 3.0.6
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@types/react':
         specifier: ^19.2.17
         version: 19.3.0

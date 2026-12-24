@@ -2,9 +2,9 @@
 import type { UIMessageChunk } from 'ai'
 import { FatalError } from 'workflow'
 import { deleteFile, getFileBytes, headFile, putFile, readFileStart } from '@/server/storage'
-import { getResult, getStatus, startConversion, type DoclingDocument } from './docling'
-import { doclingToDocx } from './to-docx'
-import { DOCX_TYPE, MAX_PDF_BYTES } from './files'
+import { getResult, getStatus, startConversion, type DoclingDocument } from './lib/docling'
+import { doclingToDocx } from './lib/to-docx'
+import { DOCX_TYPE, MAX_PDF_BYTES } from './lib/files'
 
 // Confirms the uploaded file exists, is within the size limit and really is a PDF; removes it if not
 export async function verifyPdf(key: string) {

@@ -1,4 +1,4 @@
-import type { PdfToDocData } from '@/server/workflows/pdf-to-doc/files'
+import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
 
 export type FileArtifact = { url: string; name: string }
 

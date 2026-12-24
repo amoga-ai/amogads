@@ -1,0 +1,49 @@
+{
+    "id": "pdf-to-doc",
+    "name": "PDF to Doc",
+    "description": "Upload a PDF and get an editable Word document. Fixed steps, no AI.",
+    "version": "1.0.0",
+    "status": "enabled",
+    "type": "internal",
+    "internal": {
+        "workflow": "pdf-to-doc"
+    },
+    "ai": {
+        "mode": "none"
+    },
+    "chat": {
+        "welcome": "Hi! Upload a PDF (up to 20 MB) and I'll convert it to a Word document.",
+        "placeholder": "Attach a PDF with the paperclip to convert it to Word",
+        "input": "file",
+        "accept": [
+            ".pdf"
+        ],
+        "presets": []
+    },
+    "ui": {
+        "mode": "fixed"
+    },
+    "layout": {
+        "showAgentSwitcher": false
+    },
+    "channels": {
+        "web": true,
+        "link": true,
+        "api": false,
+        "slack": false,
+        "telegram": false
+    },
+    "limits": {
+        "maxRunMinutes": 10,
+        "waitForUserHours": 24,
+        "maxFileMb": 20
+    },
+    "env": [
+        "MINIO_ENDPOINT",
+        "MINIO_ACCESS_KEY",
+        "MINIO_SECRET_KEY",
+        "MINIO_BUCKET",
+        "DOCLING_API_URL",
+        "DOCLING_API_KEY"
+    ]
+}

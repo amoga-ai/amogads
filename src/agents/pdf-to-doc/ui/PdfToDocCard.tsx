@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import { Button } from '@/design-system/components/ui/button'
 import { ChatFileCard, ChatFileCardAction } from '@/components/base-ui/chat-file-card'
 import { formatFileSize } from '@/features/Message/components/chat/file-upload-progress'
-import type { FileRef, PdfToDocData } from '@/server/workflows/pdf-to-doc/files'
-import type { FileArtifact } from '../types'
+import type { FileRef, PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
+import type { FileArtifact } from '@/features/ai-chat/types'
 
 const fileUrl = (file: FileRef, download = false) =>
     `/api/files?key=${encodeURIComponent(file.key)}&name=${encodeURIComponent(file.name)}${download ? '&download=1' : ''}`
