@@ -1,9 +1,11 @@
 // Read-only API for the Agent Flow Runs page: lists workflow runs and one run's steps (never inputs/outputs).
+import { getAgent } from '@/agents/registry'
 import { getWorld } from 'workflow/runtime'
 import { getUserId, jsonError } from './files.handler'
 
 // Known internal agent workflows (exact workflow names, as stored) → names shown on the page
 export const AGENT_WORKFLOWS: Record<string, string> = {
+    'workflow//./src/server/workflows/flight/index//flightChat': 'AI SDK Workflow Flight',
     'workflow//./src/server/workflows/pdf-to-doc/index//pdfToDoc': 'PDF to Doc',
     'workflow//./src/agents/pdf-to-doc/workflow//pdfToDoc': 'PDF to Doc',
 }
@@ -21,7 +23,19 @@ async function canViewRuns() {
 
 // "workflow//./src/.../index//pdfToDoc" → "pdfToDoc"
 const shortName = (name: string) => name.split('//').pop() || name
-const agentLabel = (workflowName: string) => AGENT_WORKFLOWS[workflowName] ?? shortName(workflowName)
+type RunTags = { agentId: string | null; channel: string | null }
+function tagsOf(run: unknown): RunTags {
+    const attrs = (run as { attributes?: unknown })?.attributes
+    if (!attrs || typeof attrs !== 'object') return { agentId: null, channel: null }
+    const { agentId, channel } = attrs as Record<string, unknown>
+    return {
+        agentId: typeof agentId === 'string' ? agentId : null,
+        channel: typeof channel === 'string' ? channel : null,
+    }
+}
+// Name from agent.json when the run is tagged; otherwise the fallback map, then the short workflow name
+const agentLabel = (workflowName: string, agentId: string | null) =>
+    (agentId ? getAgent(agentId)?.name : undefined) ?? AGENT_WORKFLOWS[workflowName] ?? shortName(workflowName)
 const iso = (d?: Date | string | null) => (d ? new Date(d).toISOString() : null)
 
 // The SDK stores errors as bytes: "devl" + devalue JSON (a flat array where objects point to other entries by index).
@@ -84,15 +98,20 @@ export async function handleAgentFlowRunsList(req: Request) {
         return Response.json(
             {
                 agents: AGENT_WORKFLOWS,
-                runs: page.data.map((r) => ({
-                    runId: r.runId,
-                    agent: agentLabel(r.workflowName),
-                    status: r.status,
-                    createdAt: iso(r.createdAt),
-                    startedAt: iso(r.startedAt),
-                    completedAt: iso(r.completedAt),
-                    error: errorMessage(r.error, r.errorCode),
-                })),
+                runs: page.data.map((r) => {
+                    const tags = tagsOf(r)
+                    return {
+                        runId: r.runId,
+                        agent: agentLabel(r.workflowName, tags.agentId),
+                        agentId: tags.agentId,
+                        channel: tags.channel,
+                        status: r.status,
+                        createdAt: iso(r.createdAt),
+                        startedAt: iso(r.startedAt),
+                        completedAt: iso(r.completedAt),
+                        error: errorMessage(r.error, r.errorCode),
+                    }
+                }),
                 cursor: page.cursor,
                 hasMore: page.hasMore,
             },
@@ -140,15 +159,20 @@ export async function handleAgentFlowRunGet(_req: Request, { params }: RunParams
 
         return Response.json(
             {
-                run: {
-                    runId: run.runId,
-                    agent: agentLabel(run.workflowName),
-                    status: run.status,
-                    createdAt: iso(run.createdAt),
-                    startedAt: iso(run.startedAt),
-                    completedAt: iso(run.completedAt),
-                    error: errorMessage(run.error, run.errorCode),
-                },
+                run: (() => {
+                    const tags = tagsOf(run)
+                    return {
+                        runId: run.runId,
+                        agent: agentLabel(run.workflowName, tags.agentId),
+                        agentId: tags.agentId,
+                        channel: tags.channel,
+                        status: run.status,
+                        createdAt: iso(run.createdAt),
+                        startedAt: iso(run.startedAt),
+                        completedAt: iso(run.completedAt),
+                        error: errorMessage(run.error, run.errorCode),
+                    }
+                })(),
                 steps: steps.map((s) => ({
                     stepId: s.stepId,
                     name: shortName(s.stepName),
@@ -180,6 +204,12 @@ function sanitize(value: unknown, depth = 0): unknown {
     const out: Record<string, unknown> = {}
     for (const [key, v] of Object.entries(value)) {
         if (key === 'token' || key === 'encryptionPublicKey') continue
+        // Tags: only agentId and channel go to the browser (userId holds the user's email)
+        if (key === 'attributes') {
+            const { agentId, channel } = tagsOf({ attributes: v })
+            out.attributes = { agentId, channel }
+            continue
+        }
         if (key === 'error') {
             const message = errorMessage(v)
             if (message) out.error = { message }
