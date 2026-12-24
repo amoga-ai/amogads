@@ -85,6 +85,8 @@ const internalAgentSchema = z
         internal: z.object({ workflow: z.string().min(1) }).strict(),
         ai: aiSchema.default({ mode: 'none', parallelToolCalls: false, maxSteps: 10 }),
         mcp: z.array(mcpServerSchema).max(5).default([]),
+        // Skill folders under skills/<name>/SKILL.md (Agent Skills format)
+        skills: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'Use the skill folder name, e.g. weekly-sales-report')).max(30).default([]),
     })
     .strict()
 
@@ -144,6 +146,12 @@ export const AgentSettingsSchema = z
                     }
                 }
             })
+            if (agent.skills.length && ai.mode !== 'model') {
+                ctx.addIssue({ code: 'custom', path: ['skills'], message: 'Skills need an AI agent (ai.mode "model")' })
+            }
+            if (new Set(agent.skills).size !== agent.skills.length) {
+                ctx.addIssue({ code: 'custom', path: ['skills'], message: 'Each skill can be listed only once' })
+            }
         }
         if (agent.type === 'external' && agent.external.auth.type === 'basic' && !(agent.external.auth.userEnv && agent.external.auth.passwordEnv)) {
             ctx.addIssue({ code: 'custom', path: ['external', 'auth'], message: 'Basic auth needs userEnv and passwordEnv' })

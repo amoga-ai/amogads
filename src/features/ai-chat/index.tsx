@@ -54,7 +54,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
     .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
     .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
     .map((p) => ({ ...p, toolName: p.toolName ?? p.type.slice(5) }))
-    .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui')
+    .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui' && p.toolName !== 'load_skill')
   const tools: AgentToolResult[] = toolParts.map((p) => ({
     id: p.toolCallId,
     name: p.toolName,

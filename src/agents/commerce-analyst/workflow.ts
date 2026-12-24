@@ -5,6 +5,7 @@ import { getWritable } from 'workflow'
 import settings from './agent.json'
 import { openRouterModel, readAgentPrompt } from '../runtime/ai'
 import { buildMcpTools } from '../runtime/mcp'
+import { readSkillSummaries, skillsPrompt, skillTools } from '../runtime/skills'
 
 const AGENT_ID = settings.id
 
@@ -17,15 +18,17 @@ async function createModel() {
 export async function commerceAnalyst(messages: UIMessage[]) {
     'use workflow'
 
-    const [instructions, tools] = await Promise.all([
+    const [prompt, skills, mcpTools] = await Promise.all([
         readAgentPrompt(AGENT_ID),
+        readSkillSummaries(AGENT_ID),
         buildMcpTools(AGENT_ID, settings.mcp.map((s) => s.name)),
     ])
 
     const agent = new WorkflowAgent({
         model: createModel,
-        instructions,
-        tools,
+        // The agent's prompt, then the list of its skills
+        instructions: [prompt, skillsPrompt(skills)].filter(Boolean).join('\n\n'),
+        tools: { ...mcpTools, ...skillTools(AGENT_ID, skills) },
         includeMessagesInToolExecution: false,
         providerOptions: { openai: { parallelToolCalls: settings.ai.parallelToolCalls ?? false } },
     })

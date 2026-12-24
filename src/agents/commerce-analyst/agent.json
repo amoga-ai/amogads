@@ -15,7 +15,7 @@
         "defaultModel": "qwen/qwen3.6-flash",
         "prompt": "prompts/system.md",
         "parallelToolCalls": false,
-        "maxSteps": 8
+        "maxSteps": 10
     },
     "mcp": [
         {
@@ -33,6 +33,7 @@
             "timeoutMs": 30000
         }
     ],
+    "skills": ["weekly-sales-report", "month-comparison", "order-health-check", "daily-snapshot", "store-overview"],
     "chat": {
         "welcome": "Hi, I'm the Commerce Analyst. Ask me about sales, orders, products, customers or coupons.",
         "placeholder": "Ask about sales, orders, products…",
