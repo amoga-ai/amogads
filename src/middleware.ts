@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  console.log('[middleware] hit', request.nextUrl.pathname)
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -54,6 +55,24 @@ export async function middleware(request: NextRequest) {
     request.cookies.get('auth_user_data')?.value
 
   const isAuthUser = Boolean(user || hasNextAuthToken)
+
+  // Agent login links: /<agent>/login → the agent's page when logged in, otherwise sign-in and back to the agent.
+  // Matches only agent-id-shaped names; an unknown agent lands on /<agent>, which shows the normal 404 page.
+  const agentLogin = /^\/([a-z0-9][a-z0-9-]{1,48})\/login\/?$/.exec(pathname)
+  if (agentLogin && !isPublicPath && !pathname.startsWith('/api/')) {
+    const target = `/${agentLogin[1]}`
+    const url = request.nextUrl.clone()
+    url.search = ''
+    if (isAuthUser) {
+      url.pathname = target
+    } else {
+      url.pathname = '/sign-in'
+      url.searchParams.set('redirect', target)
+    }
+    const redirectResponse = NextResponse.redirect(url)
+    redirectResponse.headers.set('x-middleware-cache', 'no-cache')
+    return redirectResponse
+  }
 
   // If user is authenticated and accessing /sign-in or /sign-up, redirect to home (System Design)
   if (isAuthUser && (pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up'))) {
