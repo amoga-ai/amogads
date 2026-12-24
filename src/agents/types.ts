@@ -44,8 +44,11 @@ const baseFields = {
     status: z.enum(['enabled', 'disabled', 'maintenance']).default('enabled'),
     chat: chatSchema,
     ui: z.object({ mode: z.enum(['fixed', 'ai']).default('fixed') }).strict().default({ mode: 'fixed' }),
-    // Applies to the agent's own link page; inside AI Chat the agent menu always shows
-    layout: z.object({ showAgentSwitcher: z.boolean().default(false) }).strict().default({ showAgentSwitcher: false }),
+    // showAgentSwitcher: on the agent's own page; showInSidebar: list the agent in the app's left menu (needs channels.link)
+    layout: z
+        .object({ showAgentSwitcher: z.boolean().default(false), showInSidebar: z.boolean().default(false) })
+        .strict()
+        .default({ showAgentSwitcher: false, showInSidebar: false }),
     channels: channelsSchema.default({ web: true, link: false, api: false, slack: false, telegram: false }),
     limits: limitsSchema.default({ maxRunMinutes: 10, waitForUserHours: 24, maxFileMb: 20 }),
     env: z.array(envName).default([]),
@@ -107,3 +110,4 @@ export const AgentSettingsSchema = z
     })
 
 export type AgentSettings = z.infer<typeof AgentSettingsSchema>
+export const AGENT_CHANNEL_HEADER = 'x-agent-channel'

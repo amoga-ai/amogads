@@ -24,7 +24,7 @@
         "mode": "fixed"
     },
     "layout": {
-        "showAgentSwitcher": false
+        "showAgentSwitcher": false, "showInSidebar": true
     },
     "channels": {
         "web": true,

@@ -16,6 +16,12 @@ import {
   CalendarDays,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
+import { hasAgentPage, listAgents } from '@/agents/registry'
+
+// One menu item per agent with its own page and showInSidebar on, linking to /<id>
+const agentItems = listAgents()
+  .filter((a) => hasAgentPage(a) && a.layout.showInSidebar)
+  .map((a) => ({ title: a.name, url: `/${a.id}`, icon: Bot }))
 
 export const sidebarData: SidebarData = {
   user: {
@@ -108,7 +114,7 @@ export const sidebarData: SidebarData = {
         },
       ],
     },
-
+    ...(agentItems.length ? [{ title: 'Agents', items: agentItems }] : []),
     {
       title: 'Other',
       items: [

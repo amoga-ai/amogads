@@ -1,0 +1,459 @@
+'use client'
+// AgentAiChat: one agent's own chat page (/<agent>), inside the app layout, without the agent selector.
+// Kept separate from the general AI Chat on purpose (AI Chat stays for experiments); reuses its display components.
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useChat } from '@ai-sdk/react'
+import { toast } from 'sonner'
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
+import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
+import { AppHeader } from '@/components/layout/app-header'
+import { Main } from '@/components/layout/main'
+import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
+import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
+import type { ChatAgent } from '@/agents/chat-agents'
+import { AGENT_CHANNEL_HEADER } from '@/agents/types'
+import { MessageInput } from '@/features/ai-chat/components/MessageInput'
+import { MessageList } from '@/features/ai-chat/components/MessageList'
+import { ArtifactPanel } from '@/features/ai-chat/components/ArtifactPanel'
+import type {
+    AgentApproval,
+    AgentToolResult,
+    FileArtifact,
+    Message,
+    SpeechRecognition,
+    SpeechRecognitionEvent,
+    SpeechRecognitionErrorEvent,
+} from '@/features/ai-chat/types'
+
+// Adds the "link" channel header to every request this page makes to the agent (send, resume, upload)
+const linkFetch: typeof fetch = (input, init) => {
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+    headers.set(AGENT_CHANNEL_HEADER, 'link')
+    return fetch(input, { ...init, headers })
+}
+
+// The transport's default resume URL is <api>/<runId>/stream; agents from src/agents resume at /api/agents/:id/runs/:runId/stream.
+// The transport adds ?startIndex=N itself, so it is not added here.
+function toRunStreamUrl(url: string) {
+    const match = /^(.*)\/chat\/([^/?#]+)\/stream$/.exec(url)
+    return match ? `${match[1]}/runs/${match[2]}/stream` : url
+}
+
+// The file's extension in lower case, e.g. ".pdf" ('' if none)
+function extensionOf(name: string) {
+    const dot = name.lastIndexOf('.')
+    return dot > 0 ? name.slice(dot).toLowerCase() : ''
+}
+
+// Size limit for messages, e.g. "20 MB"
+function formatMb(bytes: number) {
+    return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`
+}
+
+// Turns a useChat message into the Message shape MessageList shows, with the agent's question, tool results and PDF card.
+function toMessage(m: UIMessage, answered: boolean): Message {
+    const content = m.parts
+        .filter((p) => p.type === 'text')
+        .map((p) => (p as { text: string }).text)
+        .join('\n\n')
+    const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
+    const pdfPart = m.parts.find((p) => p.type === 'data-pdf-to-doc') as { data: PdfToDocData } | undefined
+    const toolParts = m.parts
+        .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
+        .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
+        .map((p) => ({ ...p, toolName: p.toolName ?? p.type.slice(5) }))
+        .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui')
+    const tools: AgentToolResult[] = toolParts.map((p) => ({
+        id: p.toolCallId,
+        name: p.toolName,
+        state: p.state === 'output-available' ? 'done' : p.state === 'output-error' || p.state === 'output-denied' ? 'error' : 'running',
+        input: p.input,
+        output: p.output,
+        error: p.state === 'output-denied' ? 'Not approved' : p.errorText,
+    }))
+    const pending = toolParts.find((p) => p.state === 'approval-requested' && p.approval)
+    const toolApproval: AgentApproval | undefined = pending
+        ? {
+            requestId: pending.approval!.id,
+            prompt: `Approve ${pending.toolName.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}?`,
+            options: [
+                { id: 'approve', label: 'Approve' },
+                { id: 'deny', label: 'Deny' },
+            ],
+            answered: false,
+        }
+        : undefined
+    return {
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content,
+        approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
+        tools: tools.length ? tools : undefined,
+        pdfToDoc: pdfPart?.data,
+    }
+}
+
+export function AgentAiChat({ agent }: { agent: ChatAgent }) {
+    const [chatKey, setChatKey] = useState(() => Date.now())
+    const [input, setInput] = useState('')
+    const [showModelDropdown, setShowModelDropdown] = useState(false)
+    const [showToolsDropdown, setShowToolsDropdown] = useState(false)
+    const [showHistory, setShowHistory] = useState(false)
+    const [isListening, setIsListening] = useState(false)
+    const [isSpeechSupported, setIsSpeechSupported] = useState(true)
+    const [artifact, setArtifact] = useState<AgentToolResult | null>(null)
+    const [fileArtifact, setFileArtifact] = useState<FileArtifact | null>(null)
+    const [activeMobileTab, setActiveMobileTab] = useState<'chat' | 'artifact'>('chat')
+    const [upload, setUpload] = useState<{ name: string; size: number; progress: number } | null>(null)
+    const uploadRef = useRef<XMLHttpRequest | null>(null)
+    const recognitionRef = useRef<SpeechRecognition | null>(null)
+    const inputRef = useRef<HTMLTextAreaElement>(null)
+    const accumulatedTranscriptRef = useRef<string>('')
+    const messagesEndRef = useRef<HTMLDivElement>(null)
+    const messagesScrollRef = useRef<HTMLDivElement>(null)
+
+    const takesFile = agent.input === 'file'
+    const hasArtifact = Boolean(artifact || fileArtifact)
+
+    // A new chat id (and so a new agent session) for each "New chat".
+    const chatId = `${agent.id}-${chatKey}`
+    const transport = useMemo(
+        () =>
+            agent.type === 'workflow' && agent.api
+                ? new WorkflowChatTransport({
+                    api: agent.api,
+                    fetch: linkFetch,
+                    maxConsecutiveErrors: 5,
+                    prepareReconnectToStreamRequest: agent.internal ? ({ api }) => ({ api: toRunStreamUrl(api) }) : undefined,
+                })
+                : new DefaultChatTransport({ api: `/api/agents/${agent.id}/agui`, fetch: linkFetch }),
+        [agent]
+    )
+    const { messages, sendMessage, addToolApprovalResponse, status, error } = useChat({
+        id: chatId,
+        transport,
+        sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    })
+    const busy = status === 'submitted' || status === 'streaming'
+
+    // The agent's latest open question that expects a typed answer (no buttons).
+    const pendingTextQuestion = useMemo(() => {
+        const last = messages[messages.length - 1]
+        if (last?.role !== 'assistant') return undefined
+        const part = last.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
+        return part && !part.data.options?.length ? part.data.requestId : undefined
+    }, [messages])
+
+    // Welcome line first, then the conversation; a question counts as answered once a later user message exists.
+    const shownMessages = useMemo<Message[]>(() => {
+        const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
+        const list: Message[] = [
+            { role: 'assistant', content: agent.welcome },
+            ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
+        ]
+        if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
+        return list
+    }, [messages, agent.welcome, error])
+
+    // Auto-scroll only the chat message pane.
+    useEffect(() => {
+        const messagePane = messagesScrollRef.current
+        if (!messagePane) return
+        requestAnimationFrame(() => {
+            messagePane.scrollTo({ top: messagePane.scrollHeight, behavior: 'smooth' })
+        })
+    }, [shownMessages])
+
+    // Close dropdowns when clicking outside.
+    useEffect(() => {
+        const handleClickOutside = () => {
+            if (showModelDropdown) setShowModelDropdown(false)
+            if (showToolsDropdown) setShowToolsDropdown(false)
+        }
+        document.addEventListener('click', handleClickOutside)
+        return () => document.removeEventListener('click', handleClickOutside)
+    }, [showModelDropdown, showToolsDropdown])
+
+    // Cancels an unfinished upload if the user leaves the page.
+    useEffect(() => () => uploadRef.current?.abort(), [])
+
+    // Sends the typed text; if the agent asked a typed question, it goes as the answer. File agents only take files.
+    const send = useCallback(
+        (text?: string) => {
+            if (takesFile) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
+            const toSend = (text ?? input).trim()
+            if (!toSend || busy) return
+            sendMessage(
+                { text: toSend },
+                pendingTextQuestion ? { body: { approval: { requestId: pendingTextQuestion, text: toSend } } } : undefined
+            )
+            setInput('')
+        },
+        [takesFile, agent, input, busy, sendMessage, pendingTextQuestion]
+    )
+
+    // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
+    // Type and size are checked here only for quick feedback; the server checks them again.
+    const uploadFile = useCallback(
+        async (file: File) => {
+            if (busy || uploadRef.current) return
+            const accept = agent.accept ?? []
+            const maxBytes = agent.maxFileBytes ?? 0
+            if (!accept.includes(extensionOf(file.name))) return void toast.error(`Please upload a ${accept.join(' or ')} file.`)
+            if (file.size === 0 || file.size > maxBytes) return void toast.error(`The file must be smaller than ${formatMb(maxBytes)}.`)
+
+            setUpload({ name: file.name, size: file.size, progress: 0 })
+            try {
+                const res = await linkFetch(`/api/agents/${encodeURIComponent(agent.id)}/uploads`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileName: file.name, size: file.size, contentType: file.type || undefined }),
+                })
+                const data = (await res.json().catch(() => ({}))) as { key?: string; uploadUrl?: string; contentType?: string; error?: string }
+                if (!res.ok || !data.key || !data.uploadUrl || !data.contentType) throw new Error(data.error || 'Could not prepare the upload.')
+                const contentType = data.contentType
+
+                await new Promise<void>((resolve, reject) => {
+                    const xhr = new XMLHttpRequest()
+                    uploadRef.current = xhr
+                    xhr.open('PUT', data.uploadUrl!)
+                    xhr.setRequestHeader('Content-Type', contentType)
+                    xhr.timeout = 5 * 60_000
+                    xhr.upload.onprogress = (e) => {
+                        if (e.lengthComputable) setUpload((u) => u && { ...u, progress: (e.loaded / e.total) * 100 })
+                    }
+                    xhr.onload = () =>
+                        xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status}). Please try again.`))
+                    xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'))
+                    xhr.ontimeout = () => reject(new Error('Upload timed out. Please try again.'))
+                    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+                    xhr.send(file)
+                })
+
+                setUpload((u) => u && { ...u, progress: 100 })
+                const url = `/api/files?key=${encodeURIComponent(data.key)}&name=${encodeURIComponent(file.name)}`
+                void sendMessage({
+                    text: `Uploaded ${file.name}`,
+                    files: [{ type: 'file', mediaType: contentType, filename: file.name, url }],
+                })
+            } catch (err) {
+                if ((err as Error).name !== 'AbortError') toast.error((err as Error).message || 'Upload failed. Please try again.')
+            } finally {
+                uploadRef.current = null
+                setUpload(null)
+            }
+        },
+        [busy, agent, sendMessage]
+    )
+
+    // Answers an agent question with one of its buttons.
+    const answer = useCallback(
+        (requestId: string, optionId: string, label: string) => {
+            if (busy) return
+            if (agent.type === 'workflow') {
+                addToolApprovalResponse({ id: requestId, approved: optionId === 'approve' })
+                return
+            }
+            sendMessage({ text: label }, { body: { approval: { requestId, optionId } } })
+        },
+        [busy, agent, addToolApprovalResponse, sendMessage]
+    )
+
+    // Opens an agent result in the artifact panel (and its tab on mobile).
+    const openArtifact = useCallback((tool: AgentToolResult) => {
+        setFileArtifact(null)
+        setArtifact(tool)
+        setActiveMobileTab('artifact')
+    }, [])
+
+    // Opens a PDF or Word file in the artifact panel; an absolute URL so the viewer fetches it with the login cookie.
+    const openFile = useCallback((file: FileArtifact) => {
+        setArtifact(null)
+        setFileArtifact({ ...file, url: new URL(file.url, window.location.origin).toString() })
+        setActiveMobileTab('artifact')
+    }, [])
+
+    // Closes the artifact panel.
+    const closeArtifact = useCallback(() => {
+        setArtifact(null)
+        setFileArtifact(null)
+        setActiveMobileTab('chat')
+    }, [])
+
+    // Starts a new chat session, stops any upload and closes the artifact panel.
+    const resetChat = useCallback(() => {
+        uploadRef.current?.abort()
+        setChatKey(Date.now())
+        closeArtifact()
+    }, [closeArtifact])
+
+    // Initialize speech recognition safely.
+    useEffect(() => {
+        try {
+            const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition
+            if (!SpeechRecognitionCtor) {
+                setIsSpeechSupported(false)
+                return
+            }
+            const recognition = new SpeechRecognitionCtor()
+            recognition.continuous = true
+            recognition.interimResults = true
+            recognition.lang = 'en-US'
+            recognition.onresult = (event: SpeechRecognitionEvent) => {
+                let interimTranscript = ''
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript
+                    if (event.results[i].isFinal) accumulatedTranscriptRef.current += transcript + ' '
+                    else interimTranscript += transcript
+                }
+                const displayText = (accumulatedTranscriptRef.current + interimTranscript).trim()
+                if (displayText) setInput(displayText)
+            }
+            recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+                console.error('Speech recognition error:', event.error)
+                setIsListening(false)
+                if (event.error === 'not-allowed') alert('Please allow microphone access to use voice input')
+            }
+            recognition.onend = () => setIsListening(false)
+            recognitionRef.current = recognition
+        } catch (err) {
+            console.error('Failed to initialize speech recognition:', err)
+            setIsSpeechSupported(false)
+        }
+        return () => {
+            if (recognitionRef.current) recognitionRef.current.abort()
+        }
+    }, [])
+
+    const toggleVoiceInput = () => {
+        if (!isSpeechSupported) {
+            alert('Speech recognition is not supported in your browser.')
+            return
+        }
+        if (isListening) {
+            recognitionRef.current?.stop()
+            accumulatedTranscriptRef.current = ''
+            setIsListening(false)
+            setTimeout(() => inputRef.current?.focus(), 100)
+        } else {
+            try {
+                accumulatedTranscriptRef.current = ''
+                setInput('')
+                recognitionRef.current?.start()
+                setIsListening(true)
+            } catch (err) {
+                console.error('Failed to start speech recognition:', err)
+                alert('Failed to start voice input. Please try again.')
+            }
+        }
+    }
+
+    return (
+        <>
+            <AppHeader title={agent.name} />
+            <Main fixed className='p-0'>
+                <div className='flex min-h-0 flex-1 w-full overflow-hidden flex-col lg:flex-row'>
+                    {/* Mobile tabs: switch between the chat and the artifact */}
+                    {hasArtifact && (
+                        <div className='flex lg:hidden border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
+                            {(['chat', 'artifact'] as const).map((tab) => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setActiveMobileTab(tab)}
+                                    className={`flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all duration-200 capitalize ${activeMobileTab === tab
+                                        ? 'bg-muted text-primary shadow-sm border border-border'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                >
+                                    {tab}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Left panel: chat messages and input */}
+                    <div
+                        className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
+                            } ${hasArtifact && activeMobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'}`}>
+                        <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-4 py-4'>
+                            <MessageList
+                                messages={shownMessages}
+                                loading={status === 'submitted'}
+                                tool='chat'
+                                onImageClick={() => { }}
+                                onSelectPrompt={(prompt) => send(prompt)}
+                                onAnswer={answer}
+                                onOpenArtifact={openArtifact}
+                                onOpenFile={openFile}
+                                onNewChat={resetChat}
+                                messagesEndRef={messagesEndRef}
+                            />
+                        </div>
+
+                        <div className='p-4 border-t border-border bg-background'>
+                            {upload && (
+                                <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
+                                    <FileUploadProgress
+                                        fileName={upload.name}
+                                        fileSize={upload.size}
+                                        progress={upload.progress}
+                                        status={upload.progress >= 100 ? 'completed' : 'uploading'}
+                                        onCancel={() => uploadRef.current?.abort()}
+                                    />
+                                </div>
+                            )}
+                            {/* No setAgentId: MessageInput hides the agent selector on agent pages */}
+                            <MessageInput
+                                input={input}
+                                setInput={setInput}
+                                loading={busy}
+                                model=''
+                                setModel={() => { }}
+                                api='openrouter'
+                                setApi={() => { }}
+                                tool='chat'
+                                setTool={() => { }}
+                                isListening={isListening}
+                                isSpeechSupported={isSpeechSupported}
+                                showModelDropdown={showModelDropdown}
+                                setShowModelDropdown={setShowModelDropdown}
+                                showToolsDropdown={showToolsDropdown}
+                                setShowToolsDropdown={setShowToolsDropdown}
+                                showHistory={showHistory}
+                                setShowHistory={setShowHistory}
+                                onSend={() => send()}
+                                onVoiceToggle={toggleVoiceInput}
+                                onHistorySelect={() => setShowHistory(false)}
+                                onFileSelect={takesFile ? uploadFile : undefined}
+                                accept={takesFile ? agent.accept?.join(',') : undefined}
+                                onClearSources={() => { }}
+                                onNewChat={resetChat}
+                                inputRef={inputRef}
+                                agentId={agent.id}
+                                hideSelectors
+                                placeholder={
+                                    busy
+                                        ? takesFile
+                                            ? 'Working on your file…'
+                                            : 'Thinking...'
+                                        : pendingTextQuestion
+                                            ? 'Type your answer...'
+                                            : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
+                                }
+                            />
+                        </div>
+                    </div>
+
+                    {/* Right panel: the artifact area (an agent result or a file) */}
+                    {hasArtifact && (
+                        <div
+                            className={`w-full lg:w-1/2 min-h-0 flex-1 lg:flex-none lg:h-full bg-muted/10 p-4 lg:p-6 border-t lg:border-t-0 border-border flex-col ${activeMobileTab !== 'artifact' ? 'hidden lg:flex' : 'flex'
+                                }`}
+                        >
+                            <ArtifactPanel tool={artifact ?? undefined} file={fileArtifact ?? undefined} onClose={closeArtifact} />
+                        </div>
+                    )}
+                </div>
+            </Main>
+        </>
+    )
+}

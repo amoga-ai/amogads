@@ -1,6 +1,6 @@
 // The shared door for internal agents: checks login, finds the agent in the registry, checks status, web channel and env, then calls that agent's own server code.
 import { getAgent, missingEnv } from '../registry'
-import type { AgentSettings } from '../types'
+import { AGENT_CHANNEL_HEADER, type AgentSettings } from '../types'
 import { getUserId, jsonError } from '@/server/files.handler'
 import { pdfToDocServer } from '../pdf-to-doc/server'
 import { getWorld } from 'workflow/runtime'
@@ -36,15 +36,20 @@ type IdParams = { params: Promise<{ id: string }> }
 type RunParams = { params: Promise<{ id: string; runId: string }> }
 type Opened = { server: InternalAgentServer; ctx: AgentContext }
 
+// Which surface sent the request: the agent's own page sends "link"; anything else counts as AI Chat ("web")
+function channelOf(req: Request): Channel {
+  return req.headers.get(AGENT_CHANNEL_HEADER) === 'link' ? 'link' : 'web'
+}
+
 // The checks every request goes through, in this order
-async function open(id: unknown): Promise<Opened | Response> {
+async function open(id: unknown, channel: Channel | null): Promise<Opened | Response> {
     const userId = await getUserId()
     if (!userId) return jsonError(401, 'Please sign in')
 
     const agent = typeof id === 'string' ? getAgent(id) : null
     if (!agent || agent.type !== 'internal' || agent.status === 'disabled') return jsonError(404, 'Agent not found')
     if (agent.status === 'maintenance') return jsonError(503, `${agent.name} is under maintenance. Please try again later.`)
-    if (!agent.channels.web) return jsonError(403, `${agent.name} is not available in web chat.`)
+    if (channel && !agent.channels[channel]) return jsonError(403, `${agent.name} is not available here.`)
 
     const server = SERVERS[agent.internal.workflow]
     if (!server) {
@@ -56,14 +61,14 @@ async function open(id: unknown): Promise<Opened | Response> {
         console.error(`[agents] ${agent.id}: missing env ${missing.join(', ')}`)
         return jsonError(503, `${agent.name} is not set up yet. Please try again later.`)
     }
-    const channel: Channel = 'web'
-    return { server, ctx: { agent, userId, channel, runAttributes: { agentId: agent.id, channel, userId } } }
+    const ch: Channel = channel ?? 'web'
+  return { server, ctx: { agent, userId, channel: ch, runAttributes: { agentId: agent.id, channel: ch, userId } } }
 }
 
 // Same checks plus a valid run id that belongs to this user and this agent, for /runs/:runId routes
 async function openRun(params: RunParams['params']) {
     const { id, runId } = await params
-    const opened = await open(id)
+    const opened = await open(id, null)
     if (opened instanceof Response) return opened
     if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
     const ctx: RunContext = { ...opened.ctx, runId }
@@ -98,7 +103,7 @@ async function guard(label: string, fn: () => Promise<Response>): Promise<Respon
 // POST /api/agents/:id/chat
 export function handleAgentChat(req: Request, { params }: IdParams) {
     return guard('chat', async () => {
-        const opened = await open((await params).id)
+        const opened = await open((await params).id, channelOf(req));
         if (opened instanceof Response) return opened
         return opened.server.chat(req, opened.ctx)
     })
@@ -107,7 +112,7 @@ export function handleAgentChat(req: Request, { params }: IdParams) {
 // POST /api/agents/:id/uploads
 export function handleAgentUpload(req: Request, { params }: IdParams) {
     return guard('upload', async () => {
-        const opened = await open((await params).id)
+        const opened = await open((await params).id, channelOf(req));
         if (opened instanceof Response) return opened
         if (!opened.server.upload || opened.ctx.agent.chat.input !== 'file') return jsonError(404, 'This agent does not take files')
         return opened.server.upload(req, opened.ctx)

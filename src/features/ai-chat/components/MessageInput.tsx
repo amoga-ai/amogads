@@ -45,6 +45,7 @@ interface MessageInputProps {
   agentId?: string
   setAgentId?: (id: string) => void
   placeholder?: string
+  hideSelectors?: boolean
 }
 
 export function MessageInput({
@@ -75,6 +76,7 @@ export function MessageInput({
   inputRef,
   agentId,
   setAgentId,
+  hideSelectors,
   placeholder,
 }: MessageInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -108,8 +110,8 @@ export function MessageInput({
             }
             rows={1}
             className={`w-full rounded-xl border-0 px-4 py-2 pr-24 text-sm sm:text-base resize-none outline-none focus:ring-0 text-foreground ${isListening
-                ? 'bg-red-50 dark:bg-red-950/20'
-                : 'bg-transparent'
+              ? 'bg-red-50 dark:bg-red-950/20'
+              : 'bg-transparent'
               } ${loading ? 'opacity-50' : ''}`}
             disabled={loading}
             style={{ minHeight: '44px', maxHeight: '120px' }}
@@ -122,8 +124,8 @@ export function MessageInput({
                 onClick={onVoiceToggle}
                 disabled={loading || (!model && !agentId)}
                 className={`p-1.5 rounded-lg transition-colors ${isListening
-                    ? 'bg-red-500 text-white hover:bg-red-600 animate-pulse'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                  ? 'bg-red-500 text-white hover:bg-red-600 animate-pulse'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 title={isListening ? 'Stop recording' : 'Start voice input'}
               >
@@ -183,7 +185,7 @@ export function MessageInput({
         {/* Controls row */}
         <div className='flex items-center justify-between gap-1 mt-1 flex-wrap sm:flex-nowrap'>
           <div className='flex items-center gap-1 flex-wrap sm:flex-nowrap'>
-            {setAgentId ? (
+            {!hideSelectors && (setAgentId ? (
               <AgentSelector
                 agentId={agentId ?? ''}
                 setAgentId={setAgentId}
@@ -212,22 +214,24 @@ export function MessageInput({
                   setShowModelDropdown={setShowModelDropdown}
                 />
               </>
-            )}
+            ))}
 
             {/* API selector */}
-            <div className='relative flex-shrink-0'>
-              <select
-                value={api}
-                onChange={(e) => setApi(e.target.value)}
-                className='absolute inset-0 w-full h-full opacity-0 cursor-pointer'
-              >
-                {APIS.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!hideSelectors && (
+              <div className='relative flex-shrink-0'>
+                <select
+                  value={api}
+                  onChange={(e) => setApi(e.target.value)}
+                  className='absolute inset-0 w-full h-full opacity-0 cursor-pointer'
+                >
+                  {APIS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className='flex items-center gap-1 flex-shrink-0'>
