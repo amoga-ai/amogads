@@ -3,8 +3,17 @@ import { getAgent, missingEnv } from '../registry'
 import type { AgentSettings } from '../types'
 import { getUserId, jsonError } from '@/server/files.handler'
 import { pdfToDocServer } from '../pdf-to-doc/server'
+import { getWorld } from 'workflow/runtime'
 
-export type AgentContext = { agent: AgentSettings; userId: string }
+export type Channel = 'web' | 'link' | 'api' | 'slack' | 'telegram'
+
+export type AgentContext = {
+    agent: AgentSettings
+    userId: string
+    channel: Channel
+    /** Tags to pass to start({ attributes }); stored with the run and used for ownership and Agent Flow Runs */
+    runAttributes: Record<string, string>
+}
 export type RunContext = AgentContext & { runId: string }
 
 // What each internal agent's server.ts provides
@@ -47,16 +56,33 @@ async function open(id: unknown): Promise<Opened | Response> {
         console.error(`[agents] ${agent.id}: missing env ${missing.join(', ')}`)
         return jsonError(503, `${agent.name} is not set up yet. Please try again later.`)
     }
-    return { server, ctx: { agent, userId } }
+    const channel: Channel = 'web'
+    return { server, ctx: { agent, userId, channel, runAttributes: { agentId: agent.id, channel, userId } } }
 }
 
-// Same checks plus a valid run id, for /runs/:runId routes
+// Same checks plus a valid run id that belongs to this user and this agent, for /runs/:runId routes
 async function openRun(params: RunParams['params']) {
     const { id, runId } = await params
     const opened = await open(id)
     if (opened instanceof Response) return opened
     if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
-    return { server: opened.server, ctx: { ...opened.ctx, runId } }
+    const ctx: RunContext = { ...opened.ctx, runId }
+    // Same answer as "doesn't exist", so run ids can't be probed
+    if (!(await ownsRun(ctx))) return jsonError(404, 'Run not found')
+    return { server: opened.server, ctx }
+}
+
+// True only if the run's tags say it was started by this user through this agent
+async function ownsRun({ runId, userId, agent }: RunContext): Promise<boolean> {
+    try {
+        const world = await getWorld()
+        const run = await world.runs.get(runId, { resolveData: 'none' })
+        const attrs = (run as { attributes?: Record<string, string> }).attributes ?? {}
+        return attrs.userId === userId && attrs.agentId === agent.id
+    } catch (err) {
+        console.warn('[agents] could not read run', runId, err instanceof Error ? err.message : err)
+        return false // not found or unreadable: treated as not yours
+    }
 }
 
 // Catches anything unexpected so a bug never leaks details or leaves a request hanging

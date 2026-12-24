@@ -45,7 +45,7 @@ function findPdf(messages: UIMessage[]) {
 }
 
 // Starts a run for the uploaded PDF and streams its updates
-async function chat(req: Request, { userId }: AgentContext) {
+async function chat(req: Request, { userId, runAttributes }: AgentContext) {
     let messages: UIMessage[]
     try {
         messages = (await req.json()).messages
@@ -59,7 +59,7 @@ async function chat(req: Request, { userId }: AgentContext) {
     if (!isOwnPdfKey(file.key, userId)) return jsonError(403, 'You can only convert your own files.')
 
     try {
-        const run = await start(pdfToDoc, [{ userId, file }])
+        const run = await start(pdfToDoc, [{ userId, file }], { attributes: runAttributes })
         return createUIMessageStreamResponse({ stream: run.readable, headers: { 'x-workflow-run-id': run.runId } })
     } catch (err) {
         console.error('[pdf-to-doc] start failed:', err)
