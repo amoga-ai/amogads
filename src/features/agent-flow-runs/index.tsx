@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/design-system/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/ui/table'
 import { RunDetailSheet } from './components/RunDetailSheet'
-import { formatDate, formatDuration, StatusBadge, type RunSummary } from './shared'
+import { ChannelBadge, formatDate, formatDuration, StatusBadge, type RunSummary } from './shared'
 
 const STATUSES = ['running', 'completed', 'failed', 'pending', 'cancelled'] as const
 const PAGE_SIZE = 25
@@ -117,6 +117,7 @@ export function AgentFlowRuns() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Agent</TableHead>
+                    <TableHead className='hidden sm:table-cell'>Channel</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Started</TableHead>
                     <TableHead>Duration</TableHead>
@@ -127,13 +128,13 @@ export function AgentFlowRuns() {
                   {loading &&
                     Array.from({ length: 6 }, (_, i) => (
                       <TableRow key={`s${i}`}>
-                        <TableCell colSpan={5}><Skeleton className='h-6 w-full' /></TableCell>
+                        <TableCell colSpan={6}><Skeleton className='h-6 w-full' /></TableCell>
                       </TableRow>
                     ))}
 
                   {!loading && runs.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={5} className='py-10 text-center text-sm text-muted-foreground'>
+                      <TableCell colSpan={6} className='py-10 text-center text-sm text-muted-foreground'>
                         No runs yet.
                       </TableCell>
                     </TableRow>
@@ -154,6 +155,7 @@ export function AgentFlowRuns() {
                         }}
                       >
                         <TableCell className='font-medium'>{run.agent}</TableCell>
+                        <TableCell className='hidden sm:table-cell'><ChannelBadge channel={run.channel} /></TableCell>
                         <TableCell>
                           <StatusBadge status={run.status} />
                           {run.error && <p className='mt-1 max-w-xs truncate text-xs text-destructive' title={run.error}>{run.error}</p>}

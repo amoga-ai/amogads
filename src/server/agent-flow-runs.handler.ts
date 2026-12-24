@@ -10,6 +10,10 @@ export const AGENT_WORKFLOWS: Record<string, string> = {
     'workflow//./src/agents/pdf-to-doc/workflow//pdfToDoc': 'PDF to Doc',
 }
 
+const FILTER_OPTIONS: Record<string, string> = Object.fromEntries(
+    [...new Map(Object.entries(AGENT_WORKFLOWS).map(([name, label]) => [label, name]))].map(([label, name]) => [name, label]),
+)
+
 const STATUSES = new Set(['pending', 'running', 'completed', 'failed', 'cancelled'])
 const RUN_ID = /^[\w-]{8,100}$/
 const MAX_STEP_PAGES = 5 // up to 500 steps per run
@@ -97,7 +101,7 @@ export async function handleAgentFlowRunsList(req: Request) {
         })
         return Response.json(
             {
-                agents: AGENT_WORKFLOWS,
+                agents: FILTER_OPTIONS,
                 runs: page.data.map((r) => {
                     const tags = tagsOf(r)
                     return {

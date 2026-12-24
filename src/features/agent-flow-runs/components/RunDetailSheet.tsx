@@ -6,7 +6,7 @@ import { Button } from '@/design-system/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/design-system/components/ui/sheet'
 import { Skeleton } from '@/design-system/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/design-system/components/ui/tabs'
-import { formatDate, formatDuration, StatusBadge, type RunSummary, type StepSummary } from '../shared'
+import { ChannelBadge, formatDate, formatDuration, StatusBadge, type RunSummary, type StepSummary } from '../shared'
 
 // The timeline (and the web-shared package) loads only when its tab is opened
 const RunTimeline = dynamic(() => import('./RunTimeline').then((m) => m.RunTimeline), {
@@ -88,6 +88,14 @@ export function RunDetailSheet({ runId, onClose }: { runId: string | null; onClo
                 <div>
                   <dt className='text-xs text-muted-foreground'>Steps</dt>
                   <dd className='mt-1'>{data.steps.length}</dd>
+                </div>
+                <div>
+                  <dt className='text-xs text-muted-foreground'>Channel</dt>
+                  <dd className='mt-1'><ChannelBadge channel={run.channel} /></dd>
+                </div>
+                <div>
+                  <dt className='text-xs text-muted-foreground'>Agent ID</dt>
+                  <dd className='mt-1 font-mono text-xs'>{run.agentId ?? '—'}</dd>
                 </div>
                 {run.error && (
                   <div className='col-span-2'>

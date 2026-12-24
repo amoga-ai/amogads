@@ -7,6 +7,8 @@ export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancel
 export type RunSummary = {
   runId: string
   agent: string
+  agentId: string | null
+  channel: string | null
   status: RunStatus
   createdAt: string | null
   startedAt: string | null
@@ -57,4 +59,9 @@ export function formatDuration(start: string | null, end: string | null) {
   const m = Math.floor(s / 60)
   if (m < 60) return `${m}m ${s % 60}s`
   return `${Math.floor(m / 60)}h ${m % 60}m`
+}
+
+export function ChannelBadge({ channel }: { channel: string | null }) {
+  if (!channel) return <span className='text-muted-foreground'>—</span>
+  return <Badge variant='secondary' className='font-medium capitalize'>{channel}</Badge>
 }
