@@ -49,7 +49,11 @@ export function PdfToDocCard({
         if (!data.runId || requesting) return
         setRequesting(true)
         try {
-            const res = await fetch(`/api/workflows/pdf-to-doc/${encodeURIComponent(data.runId)}/convert`, { method: 'POST' })
+            const res = await fetch(`/api/agents/pdf-to-doc/runs/${encodeURIComponent(data.runId)}/actions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'convert' }),
+            })
             if (!res.ok) {
                 const body = (await res.json().catch(() => ({}))) as { error?: string }
                 throw new Error(body.error || 'Could not start the conversion. Please try again.')

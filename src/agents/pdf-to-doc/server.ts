@@ -1,18 +1,14 @@
-// HTTP handlers for the PDF to Doc agent: upload link, start run, resume stream, and the Convert click.
+// PDF to Doc's server code: upload link, start run, resume stream and the Convert action. Called only through the shared agent door.
 import { createUIMessageStreamResponse, type UIMessage } from 'ai'
 import { getRun, resumeHook, start } from 'workflow/api'
-import { createUploadUrl } from './storage'
-import { getUserId, jsonError, storageErrorResponse } from './files.handler'
-import { convertHookToken, pdfToDoc } from '@/agents/pdf-to-doc/workflow'
-import { filesFor, isOwnPdfKey, MAX_PDF_BYTES, PDF_TYPE, userFolder } from '@/agents/pdf-to-doc/lib/files'
+import { createUploadUrl } from '@/server/storage'
+import { jsonError, storageErrorResponse } from '@/server/files.handler'
+import type { AgentContext, InternalAgentServer, RunContext } from '../runtime/handler'
+import { convertHookToken, pdfToDoc } from './workflow'
+import { filesFor, isOwnPdfKey, MAX_PDF_BYTES, PDF_TYPE, userFolder } from './lib/files'
 
-const RUN_ID = /^[\w-]{8,100}$/
-
-// POST /api/workflows/pdf-to-doc/upload — validates the file details and returns a 5-minute upload link
-export async function handlePdfToDocUploadUrl(req: Request) {
-    const userId = await getUserId()
-    if (!userId) return jsonError(401, 'Please sign in')
-
+// Checks the file details and returns a 5-minute upload link
+async function upload(req: Request, { userId }: AgentContext) {
     let body: { fileName?: unknown; size?: unknown; contentType?: unknown }
     try {
         body = await req.json()
@@ -29,7 +25,7 @@ export async function handlePdfToDocUploadUrl(req: Request) {
 
     const key = filesFor(`${userFolder(userId)}/${crypto.randomUUID()}`).pdf
     try {
-        return Response.json({ key, uploadUrl: await createUploadUrl(key, PDF_TYPE) })
+        return Response.json({ key, uploadUrl: await createUploadUrl(key, PDF_TYPE), contentType: PDF_TYPE })
     } catch (err) {
         return storageErrorResponse(err)
     }
@@ -48,11 +44,8 @@ function findPdf(messages: UIMessage[]) {
     }
 }
 
-// POST /api/workflows/pdf-to-doc — starts a run for the uploaded PDF and streams its updates
-export async function handlePdfToDocPost(req: Request) {
-    const userId = await getUserId()
-    if (!userId) return jsonError(401, 'Please sign in')
-
+// Starts a run for the uploaded PDF and streams its updates
+async function chat(req: Request, { userId }: AgentContext) {
     let messages: UIMessage[]
     try {
         messages = (await req.json()).messages
@@ -74,36 +67,23 @@ export async function handlePdfToDocPost(req: Request) {
     }
 }
 
-type RunParams = { params: Promise<{ runId: string }> }
-
-// GET /api/workflows/pdf-to-doc/:runId/stream?startIndex=N — resumes from where the chat left off (no repeats)
-export async function handlePdfToDocStream(req: Request, { params }: RunParams) {
-    if (!(await getUserId())) return jsonError(401, 'Please sign in')
-    const { runId } = await params
-    if (!RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
-
+// Resumes the live updates from where the chat left off (no repeats)
+async function stream(req: Request, { runId }: RunContext) {
     const startIndex = Number(new URL(req.url).searchParams.get('startIndex') ?? '0')
     if (!Number.isSafeInteger(startIndex) || startIndex < 0) return jsonError(400, 'Invalid startIndex')
 
     try {
         const run = await getRun(runId)
-        return createUIMessageStreamResponse({
-            stream: run.getReadable({ startIndex }),
-            headers: { 'x-workflow-run-id': runId },
-        })
+        return createUIMessageStreamResponse({ stream: run.getReadable({ startIndex }), headers: { 'x-workflow-run-id': runId } })
     } catch (err) {
         console.error('[pdf-to-doc] stream failed:', runId, err)
         return jsonError(404, 'Conversion not found')
     }
 }
 
-// POST /api/workflows/pdf-to-doc/:runId/convert — wakes the waiting run; the token only matches the run's own user
-export async function handlePdfToDocConvert(_req: Request, { params }: RunParams) {
-    const userId = await getUserId()
-    if (!userId) return jsonError(401, 'Please sign in')
-    const { runId } = await params
-    if (!RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
-
+// Buttons on the card. "convert" wakes the waiting run; the token only matches the run's own user.
+async function action(name: string, _payload: Record<string, unknown>, { userId, runId }: RunContext) {
+    if (name !== 'convert') return jsonError(400, 'Unknown action')
     try {
         await resumeHook(convertHookToken(runId, userId), { action: 'convert' })
         return Response.json({ ok: true })
@@ -112,3 +92,5 @@ export async function handlePdfToDocConvert(_req: Request, { params }: RunParams
         return jsonError(409, 'This file is not waiting for conversion (already converted or expired).')
     }
 }
+
+export const pdfToDocServer: InternalAgentServer = { upload, chat, stream, action }

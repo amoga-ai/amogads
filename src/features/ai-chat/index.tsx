@@ -1,5 +1,5 @@
 'use client'
-// index.tsx: The AI chat page: agent selector, chat with workflow/AG-UI agents, PDF upload for the PDF to Doc agent, and the artifact panel.
+// index.tsx: The AI chat page: agent selector, chat with workflow/AG-UI agents, file upload for agents that take files, and the artifact panel.
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useChat } from '@ai-sdk/react'
 import { toast } from 'sonner'
@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
 import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
+import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
 import { ArtifactPanel } from './components/ArtifactPanel'
@@ -21,10 +22,24 @@ import {
   SpeechRecognitionEvent,
   SpeechRecognitionErrorEvent,
 } from './types'
-import agents from '../../config/agents.json'
 
-// Same limit as the server (src/agents/pdf-to-doc/lib/files.ts); checked here only for quick feedback
-const MAX_PDF_BYTES = 20 * 1024 * 1024
+// The transport's default resume URL is <api>/<runId>/stream; agents from src/agents resume at /api/agents/:id/runs/:runId/stream.
+// The transport adds ?startIndex=N itself, so it is not added here.
+function toRunStreamUrl(url: string) {
+  const match = /^(.*)\/chat\/([^/?#]+)\/stream$/.exec(url)
+  return match ? `${match[1]}/runs/${match[2]}/stream` : url
+}
+
+// The file's extension in lower case, e.g. ".pdf" ('' if none)
+function extensionOf(name: string) {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot).toLowerCase() : ''
+}
+
+// Size limit for messages, e.g. "20 MB"
+function formatMb(bytes: number) {
+  return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`
+}
 
 // Turns a useChat message into the Message shape the existing MessageList shows, with the agent's question, tool results and PDF card.
 function toMessage(m: UIMessage, answered: boolean): Message {
@@ -91,7 +106,8 @@ export function AiChat() {
   const messagesScrollRef = useRef<HTMLDivElement>(null)
 
   const agent = agents.find((a) => a.id === agentId) ?? agents[0]
-  const isPdfAgent = agent.input === 'pdf'
+  // Agents that take a file (from agent.json chat.input) start with an upload instead of typed text
+  const takesFile = agent.input === 'file'
   const hasArtifact = Boolean(artifact || fileArtifact)
 
   // A new chat id (and so a new agent session) for each agent and each "New chat".
@@ -99,7 +115,11 @@ export function AiChat() {
   const transport = useMemo(
     () =>
       agent.type === 'workflow' && agent.api
-        ? new WorkflowChatTransport({ api: agent.api, maxConsecutiveErrors: 5 })
+        ? new WorkflowChatTransport({
+          api: agent.api,
+          maxConsecutiveErrors: 5,
+          prepareReconnectToStreamRequest: agent.internal ? ({ api }) => ({ api: toRunStreamUrl(api) }) : undefined,
+        })
         : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
     [agentId, agent]
   )
@@ -151,10 +171,10 @@ export function AiChat() {
   // Cancels an unfinished upload if the user leaves the page.
   useEffect(() => () => uploadRef.current?.abort(), [])
 
-  // Sends the typed text; if the agent asked a typed question, it goes as the answer. The PDF agent only takes files.
+  // Sends the typed text; if the agent asked a typed question, it goes as the answer. File agents only take files.
   const send = useCallback(
     (text?: string) => {
-      if (isPdfAgent) return void toast.info('Attach a PDF with the paperclip to start.')
+      if (takesFile) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
       const toSend = (text ?? input).trim()
       if (!toSend || busy) return
       sendMessage(
@@ -163,32 +183,35 @@ export function AiChat() {
       )
       setInput('')
     },
-    [isPdfAgent, input, busy, sendMessage, pendingTextQuestion]
+    [takesFile, agent, input, busy, sendMessage, pendingTextQuestion]
   )
 
-  // Uploads a PDF straight to MinIO with a signed link from our server, then starts the PDF to Doc run.
-  const uploadPdf = useCallback(
+  // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
+  // Type and size are checked here only for quick feedback; the server checks them again.
+  const uploadFile = useCallback(
     async (file: File) => {
       if (busy || uploadRef.current) return
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-      if (!isPdf) return void toast.error('Invalid file format. Please upload a PDF.')
-      if (file.size === 0 || file.size > MAX_PDF_BYTES) return void toast.error('The file must be smaller than 20 MB.')
+      const accept = agent.accept ?? []
+      const maxBytes = agent.maxFileBytes ?? 0
+      if (!accept.includes(extensionOf(file.name))) return void toast.error(`Please upload a ${accept.join(' or ')} file.`)
+      if (file.size === 0 || file.size > maxBytes) return void toast.error(`The file must be smaller than ${formatMb(maxBytes)}.`)
 
       setUpload({ name: file.name, size: file.size, progress: 0 })
       try {
-        const res = await fetch('/api/workflows/pdf-to-doc/upload', {
+        const res = await fetch(`/api/agents/${encodeURIComponent(agent.id)}/uploads`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileName: file.name, size: file.size, contentType: 'application/pdf' }),
+          body: JSON.stringify({ fileName: file.name, size: file.size, contentType: file.type || undefined }),
         })
-        const data = (await res.json().catch(() => ({}))) as { key?: string; uploadUrl?: string; error?: string }
-        if (!res.ok || !data.key || !data.uploadUrl) throw new Error(data.error || 'Could not prepare the upload.')
+        const data = (await res.json().catch(() => ({}))) as { key?: string; uploadUrl?: string; contentType?: string; error?: string }
+        if (!res.ok || !data.key || !data.uploadUrl || !data.contentType) throw new Error(data.error || 'Could not prepare the upload.')
+        const contentType = data.contentType
 
         await new Promise<void>((resolve, reject) => {
           const xhr = new XMLHttpRequest()
           uploadRef.current = xhr
           xhr.open('PUT', data.uploadUrl!)
-          xhr.setRequestHeader('Content-Type', 'application/pdf')
+          xhr.setRequestHeader('Content-Type', contentType)
           xhr.timeout = 5 * 60_000
           xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) setUpload((u) => u && { ...u, progress: (e.loaded / e.total) * 100 })
@@ -205,7 +228,7 @@ export function AiChat() {
         const url = `/api/files?key=${encodeURIComponent(data.key)}&name=${encodeURIComponent(file.name)}`
         void sendMessage({
           text: `Uploaded ${file.name}`,
-          files: [{ type: 'file', mediaType: 'application/pdf', filename: file.name, url }],
+          files: [{ type: 'file', mediaType: contentType, filename: file.name, url }],
         })
       } catch (err) {
         if ((err as Error).name !== 'AbortError') toast.error((err as Error).message || 'Upload failed. Please try again.')
@@ -214,7 +237,7 @@ export function AiChat() {
         setUpload(null)
       }
     },
-    [busy, sendMessage]
+    [busy, agent, sendMessage]
   )
 
   // Answers an agent question with one of its buttons.
@@ -394,8 +417,8 @@ export function AiChat() {
                 onSend={() => send()}
                 onVoiceToggle={toggleVoiceInput}
                 onHistorySelect={() => setShowHistory(false)}
-                onFileSelect={isPdfAgent ? uploadPdf : undefined}
-                accept={isPdfAgent ? 'application/pdf,.pdf' : undefined}
+                onFileSelect={takesFile ? uploadFile : undefined}
+                accept={takesFile ? agent.accept?.join(',') : undefined}
                 onClearSources={() => { }}
                 onNewChat={resetChat}
                 inputRef={inputRef}
@@ -405,15 +428,13 @@ export function AiChat() {
                   resetChat()
                 }}
                 placeholder={
-                  isPdfAgent
-                    ? busy
+                  busy
+                    ? takesFile
                       ? 'Working on your file…'
-                      : 'Attach a PDF with the paperclip to convert it to Word'
-                    : busy
-                      ? 'Thinking...'
-                      : pendingTextQuestion
-                        ? 'Type your answer...'
-                        : `Message ${agent.name}...`
+                      : 'Thinking...'
+                    : pendingTextQuestion
+                      ? 'Type your answer...'
+                      : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
                 }
               />
             </div>

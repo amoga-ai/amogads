@@ -31,15 +31,5 @@
     "type": "workflow",
     "api": "/api/workflows/flight",
     "uiMode": "fixed"
-  },
-  {
-    "id": "pdf-to-doc",
-    "name": "PDF to Doc",
-    "description": "Upload a PDF and get an editable Word document. Fixed steps, no AI.",
-    "welcome": "Hi! Upload a PDF (up to 20 MB) and I'll convert it to a Word document.",
-    "type": "workflow",
-    "api": "/api/workflows/pdf-to-doc",
-    "input": "pdf",
-    "uiMode": "fixed"
   }
 ]

@@ -1,0 +1,119 @@
+// The shared door for internal agents: checks login, finds the agent in the registry, checks status, web channel and env, then calls that agent's own server code.
+import { getAgent, missingEnv } from '../registry'
+import type { AgentSettings } from '../types'
+import { getUserId, jsonError } from '@/server/files.handler'
+import { pdfToDocServer } from '../pdf-to-doc/server'
+
+export type AgentContext = { agent: AgentSettings; userId: string }
+export type RunContext = AgentContext & { runId: string }
+
+// What each internal agent's server.ts provides
+export interface InternalAgentServer {
+    chat(req: Request, ctx: AgentContext): Promise<Response>
+    stream(req: Request, ctx: RunContext): Promise<Response>
+    upload?(req: Request, ctx: AgentContext): Promise<Response>
+    action?(action: string, payload: Record<string, unknown>, ctx: RunContext): Promise<Response>
+}
+
+// internal.workflow in agent.json → that agent's server code (one line per internal agent)
+const SERVERS: Readonly<Record<string, InternalAgentServer>> = {
+    'pdf-to-doc': pdfToDocServer,
+}
+
+const RUN_ID = /^[\w-]{8,100}$/
+const ACTION = /^[a-z][a-z0-9-]{0,40}$/
+
+type IdParams = { params: Promise<{ id: string }> }
+type RunParams = { params: Promise<{ id: string; runId: string }> }
+type Opened = { server: InternalAgentServer; ctx: AgentContext }
+
+// The checks every request goes through, in this order
+async function open(id: unknown): Promise<Opened | Response> {
+    const userId = await getUserId()
+    if (!userId) return jsonError(401, 'Please sign in')
+
+    const agent = typeof id === 'string' ? getAgent(id) : null
+    if (!agent || agent.type !== 'internal' || agent.status === 'disabled') return jsonError(404, 'Agent not found')
+    if (agent.status === 'maintenance') return jsonError(503, `${agent.name} is under maintenance. Please try again later.`)
+    if (!agent.channels.web) return jsonError(403, `${agent.name} is not available in web chat.`)
+
+    const server = SERVERS[agent.internal.workflow]
+    if (!server) {
+        console.error(`[agents] ${agent.id}: no server code registered for "${agent.internal.workflow}"`)
+        return jsonError(500, `${agent.name} is not set up correctly.`)
+    }
+    const missing = missingEnv(agent)
+    if (missing.length) {
+        console.error(`[agents] ${agent.id}: missing env ${missing.join(', ')}`)
+        return jsonError(503, `${agent.name} is not set up yet. Please try again later.`)
+    }
+    return { server, ctx: { agent, userId } }
+}
+
+// Same checks plus a valid run id, for /runs/:runId routes
+async function openRun(params: RunParams['params']) {
+    const { id, runId } = await params
+    const opened = await open(id)
+    if (opened instanceof Response) return opened
+    if (typeof runId !== 'string' || !RUN_ID.test(runId)) return jsonError(400, 'Invalid run id')
+    return { server: opened.server, ctx: { ...opened.ctx, runId } }
+}
+
+// Catches anything unexpected so a bug never leaks details or leaves a request hanging
+async function guard(label: string, fn: () => Promise<Response>): Promise<Response> {
+    try {
+        return await fn()
+    } catch (err) {
+        console.error(`[agents] ${label} failed:`, err)
+        return jsonError(500, 'Something went wrong. Please try again.')
+    }
+}
+
+// POST /api/agents/:id/chat
+export function handleAgentChat(req: Request, { params }: IdParams) {
+    return guard('chat', async () => {
+        const opened = await open((await params).id)
+        if (opened instanceof Response) return opened
+        return opened.server.chat(req, opened.ctx)
+    })
+}
+
+// POST /api/agents/:id/uploads
+export function handleAgentUpload(req: Request, { params }: IdParams) {
+    return guard('upload', async () => {
+        const opened = await open((await params).id)
+        if (opened instanceof Response) return opened
+        if (!opened.server.upload || opened.ctx.agent.chat.input !== 'file') return jsonError(404, 'This agent does not take files')
+        return opened.server.upload(req, opened.ctx)
+    })
+}
+
+// GET /api/agents/:id/runs/:runId/stream?startIndex=N
+export function handleAgentRunStream(req: Request, { params }: RunParams) {
+    return guard('stream', async () => {
+        const opened = await openRun(params)
+        if (opened instanceof Response) return opened
+        return opened.server.stream(req, opened.ctx)
+    })
+}
+
+// POST /api/agents/:id/runs/:runId/actions   body: { "action": "convert", ...details }
+export function handleAgentRunAction(req: Request, { params }: RunParams) {
+    return guard('action', async () => {
+        const opened = await openRun(params)
+        if (opened instanceof Response) return opened
+        if (!opened.server.action) return jsonError(404, 'This agent has no actions')
+
+        let body: Record<string, unknown>
+        try {
+            const parsed: unknown = await req.json()
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
+            body = parsed as Record<string, unknown>
+        } catch {
+            return jsonError(400, 'Invalid request')
+        }
+        const { action, ...payload } = body
+        if (typeof action !== 'string' || !ACTION.test(action)) return jsonError(400, 'Invalid action')
+        return opened.server.action(action, payload, opened.ctx)
+    })
+}

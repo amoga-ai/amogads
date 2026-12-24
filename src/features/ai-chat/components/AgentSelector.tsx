@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import agents from '../../../config/agents.json'
+import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
 
 interface AgentSelectorProps {
     agentId: string
