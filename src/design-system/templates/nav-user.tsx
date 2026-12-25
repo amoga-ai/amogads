@@ -1,11 +1,20 @@
+'use client'
+
 import {
   ChevronsUpDown,
   LogOut,
+  User,
+  Bell,
+  MessageCircle,
+  CreditCard,
+  ShoppingBag,
   Settings,
   Palette,
 } from 'lucide-react'
+import Link from 'next/link'
 import useDialogState from '@/hooks/use-dialog-state'
-import { useAuthStore } from '../../stores/auth-store'
+import { useAuthStore } from '@/stores/auth-store'
+import { useLayout } from '@/context/layout-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar'
 import { ConfigDrawer } from '../components/business/config-drawer'
 import {
@@ -36,6 +45,7 @@ export function NavUser({ user: fallbackUser }: NavUserProps) {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useDialogState()
   const { auth } = useAuthStore()
+  const { setShowInlineNotFound } = useLayout()
 
   const userName = auth.user?.name || auth.user?.email?.split('@')[0] || fallbackUser.name
   const userEmail = auth.user?.email || fallbackUser.email
@@ -89,25 +99,55 @@ export function NavUser({ user: fallbackUser }: NavUserProps) {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
 
+              {/* My Profile */}
+              <DropdownMenuItem onClick={() => setShowInlineNotFound(true)}>
+                <User className='mr-2 h-4 w-4' />
+                My Profile
+              </DropdownMenuItem>
+
+              {/* Notifications */}
+              <DropdownMenuItem onClick={() => setShowInlineNotFound(true)}>
+                <Bell className='mr-2 h-4 w-4' />
+                Notifications
+              </DropdownMenuItem>
+
+              {/* Help */}
+              <DropdownMenuItem onClick={() => setShowInlineNotFound(true)}>
+                <MessageCircle className='mr-2 h-4 w-4' />
+                Help & Support
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              {/* Subscription */}
+              <DropdownMenuItem onClick={() => setShowInlineNotFound(true)}>
+                <CreditCard className='mr-2 h-4 w-4' />
+                Subscriptions
+              </DropdownMenuItem>
+
+              {/* Buy Apps */}
+              <DropdownMenuItem asChild>
+                <Link href='/apps'>
+                  <ShoppingBag className='mr-2 h-4 w-4' />
+                  Buy Apps
+                </Link>
+              </DropdownMenuItem>
+
               {/* Theme Settings */}
               <ConfigDrawer
                 trigger={
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                     <Palette className='mr-2 h-4 w-4' />
-                    Theme
+                    Theme Settings
                   </DropdownMenuItem>
                 }
               />
 
               {/* Settings */}
-              <ConfigDrawer
-                trigger={
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <Settings className='mr-2 h-4 w-4' />
-                    Setting
-                  </DropdownMenuItem>
-                }
-              />
+              <DropdownMenuItem onClick={() => setShowInlineNotFound(true)}>
+                <Settings className='mr-2 h-4 w-4' />
+                Settings
+              </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
