@@ -123,7 +123,7 @@ async function stream(req: Request, { runId }: RunContext) {
 
 // Buttons on the card. "convert" wakes the waiting run; the token only matches the run's own user.
 async function action(name: string, _payload: Record<string, unknown>, { userId, runId }: RunContext) {
-    if (name !== 'convert' && name !== 'chat') return jsonError(400, 'Unknown action')
+    if (name !== 'convert' && name !== 'chat' && name !== 'scan') return jsonError(400, 'Unknown action')
     try {
         await resumeHook(convertHookToken(runId, userId), { action: name })
         return Response.json({ ok: true })

@@ -1,7 +1,7 @@
 'use client'
 // ChatWithFileCard.tsx: The Chat with File card — source file, buttons, progress, converted file, errors and "Start new chat".
-import { useState } from 'react'
-import { Download, FileText, Loader2, MessageSquare, RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Download, FileText, Loader2, MessageSquare, RotateCcw, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/design-system/components/ui/button'
 import { ChatFileCard, ChatFileCardAction } from '@/components/base-ui/chat-file-card'
@@ -43,11 +43,13 @@ export function ChatWithFileCard({
     onNewChat?: () => void
     onSend?: (text: string) => void
 }) {
-    const [requesting, setRequesting] = useState<'convert' | 'chat' | null>(null)
+    const [requesting, setRequesting] = useState<'convert' | 'chat' | 'scan' | null>(null)
     const progress = Math.min(100, Math.max(0, data.progress ?? 0))
 
+    useEffect(() => setRequesting(null), [data.stage])
+
     // Tells the waiting workflow which button was clicked; the card then updates from the stream
-    const startAction = async (action: 'convert' | 'chat') => {
+    const startAction = async (action: 'convert' | 'chat' | 'scan') => {
         if (!data.runId || requesting) return
         setRequesting(action)
         try {
@@ -81,6 +83,10 @@ export function ChatWithFileCard({
                         {requesting === 'convert' ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <FileText className='mr-2 h-4 w-4' />}
                         Convert to Doc
                     </Button>
+                    <Button variant='outline' onClick={() => startAction('scan')} disabled={requesting !== null}>
+                        {requesting === 'scan' ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <ScanLine className='mr-2 h-4 w-4' />}
+                        Scan PDF
+                    </Button>
                 </div>
             )}
 
@@ -97,6 +103,15 @@ export function ChatWithFileCard({
             )}
 
             {data.stage === 'done' && data.result && <FileRow file={data.result} label='Word' onOpen={onOpenFile} />}
+
+            {data.scanned && <FileRow file={data.scanned} label='Scanned Word' onOpen={onOpenFile} />}
+
+            {data.stage === 'scanned' && (
+                <Button onClick={() => startAction('chat')} disabled={requesting !== null} className='self-start'>
+                    {requesting === 'chat' ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <MessageSquare className='mr-2 h-4 w-4' />}
+                    Chat with file
+                </Button>
+            )}
 
             {data.stage === 'chat-ready' && data.document && (
                 <p className='text-xs text-muted-foreground'>
@@ -123,7 +138,7 @@ export function ChatWithFileCard({
                 </p>
             )}
 
-            {(data.stage === 'done' || data.stage === 'chat-ready' || data.stage === 'error') && onNewChat && (
+            {(data.stage === 'done' || data.stage === 'scanned' || data.stage === 'chat-ready' || data.stage === 'error') && onNewChat && (
                 <Button variant='outline' size='sm' className='self-start' onClick={onNewChat}>
                     <RotateCcw className='mr-2 h-4 w-4' />
                     Start new chat

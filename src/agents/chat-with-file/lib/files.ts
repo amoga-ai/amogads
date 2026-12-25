@@ -18,6 +18,8 @@ export const filesFor = (folder: string) => ({
     json: `${folder}/docling.json`,
     docx: `${folder}/converted.docx`,
     text: `${folder}/document.md`,
+    scanJson: `${folder}/docling-scan.json`,
+    scanDocx: `${folder}/scanned.docx`,
 })
 
 // True only for a source PDF inside this user's own folder
@@ -29,11 +31,13 @@ export type FileRef = { key: string; name: string; size: number }
 // What the chat card shows; the workflow updates this one data part as the flow moves on
 export type ChatWithFileData = {
     runId?: string
-    stage: 'uploaded' | 'converting' | 'done' | 'chat-ready' | 'error'
+    stage: 'uploaded' | 'converting' | 'done' | 'scanned' | 'chat-ready' | 'error'
+    scanned?: FileRef
     source: FileRef
     result?: FileRef
     document?: { pages: number; chars: number }
     suggestions?: string[]
     progress?: number
     message?: string
+    inputHint?: string
 }

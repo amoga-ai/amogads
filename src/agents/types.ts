@@ -78,6 +78,16 @@ const mcpServerSchema = z
     })
     .strict()
 
+// Scan (OCR) settings: which reader and how. "docling" = Docling's own OCR; other readers (e.g. an OCR API) are added here later
+const scanSchema = z
+    .object({
+        provider: z.enum(['docling']),
+        forceOcr: z.boolean().default(true),
+        languages: z.array(z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'Use language tags like en or de-DE')).max(10).default(['en']),
+        preset: z.string().regex(/^[\w.-]{1,64}$/).optional(),
+    })
+    .strict()
+    
 const internalAgentSchema = z
     .object({
         ...baseFields,
@@ -87,6 +97,7 @@ const internalAgentSchema = z
         mcp: z.array(mcpServerSchema).max(5).default([]),
         // Skill folders under skills/<name>/SKILL.md (Agent Skills format)
         skills: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'Use the skill folder name, e.g. weekly-sales-report')).max(30).default([]),
+        scan: scanSchema.optional(),
     })
     .strict()
 

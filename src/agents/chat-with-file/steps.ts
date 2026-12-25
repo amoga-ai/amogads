@@ -11,6 +11,7 @@ import { z } from 'zod'
 import settings from './agent.json'
 import { openRouterModel } from '../runtime/ai'
 import { getSkillInstructions } from '../runtime/skills'
+import { scanOptions } from './lib/scan'
 
 // Confirms the uploaded file exists, is within the size limit and really is a PDF; removes it if not
 export async function verifyPdf(key: string) {
@@ -31,11 +32,11 @@ export async function verifyPdf(key: string) {
     return { size: info.size }
 }
 
-// Sends the PDF to Docling and returns its task id
-export async function startDocling(key: string, fileName: string) {
+// Sends the PDF to Docling and returns its task id; `scan` turns on the scan (OCR) settings from agent.json
+export async function startDocling(key: string, fileName: string, scan = false) {
     'use step'
     const pdf = (await getFileBytes(key)) as Uint8Array<ArrayBuffer>
-    return startConversion(pdf, fileName)
+    return startConversion(pdf, fileName, scan ? scanOptions(settings.id) : undefined)
 }
 
 // Checks the Docling job (waits up to 10 s on Docling's side)
@@ -106,33 +107,37 @@ export async function emit(writable: WritableStream<UIMessageChunk>, chunks: UIM
 const SUGGEST_MAX_CHARS = 60_000 // enough of the document to suggest good questions
 const SuggestionsSchema = z.array(z.string())
 
-// Asks the AI (with the suggest-questions skill) for up to 4 questions the document answers.
-// Suggestions are optional, so any problem returns [] instead of failing the run.
+// Asks the AI (with the suggest-questions skill) for exactly 3 questions the document answers.
+// Suggestions are optional: after 2 tries without a usable list, it returns [] instead of failing the run.
 export async function suggestQuestions(textKey: string, fileName: string): Promise<string[]> {
     'use step'
     try {
         const [instructions, bytes] = await Promise.all([getSkillInstructions(settings.id, 'suggest-questions'), getFileBytes(textKey)])
         const text = new TextDecoder().decode(bytes).slice(0, SUGGEST_MAX_CHARS)
-        const { text: reply, finishReason } = await generateText({
-            model: openRouterModel(settings.id),
-            system: instructions,
-            prompt: `<document name="${fileName.replace(/["<>]/g, '')}">\n${text}\n</document>`,
-            maxOutputTokens: 2_000,
-            abortSignal: AbortSignal.timeout(60_000),
-        })
-        const json = reply.match(/\[[\s\S]*\]/)?.[0]
-        const parsed = SuggestionsSchema.safeParse(json ? JSON.parse(json) : null)
-        if (!parsed.success) {
-            console.warn(`[chat-with-file] suggestions: no list in the AI reply (finish: ${finishReason}):`, reply.slice(0, 200))
-            return []
+        const prompt = `<document name="${fileName.replace(/["<>]/g, '')}">\n${text}\n</document>`
+
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            const { text: reply, finishReason } = await generateText({
+                model: openRouterModel(settings.id),
+                system: instructions,
+                prompt,
+                // A short task: little thinking needed; room for thinking + the list (thinking counts against this limit)
+                reasoning: 'low',
+                maxOutputTokens: 6_000,
+                abortSignal: AbortSignal.timeout(60_000),
+            })
+            const json = reply.match(/\[[\s\S]*\]/)?.[0]
+            const parsed = SuggestionsSchema.safeParse(json ? JSON.parse(json) : null)
+            const unique = parsed.success
+                ? [...new Set(parsed.data.map((q) => q.trim()).filter((q) => q.length >= 5 && q.length <= 120))]
+                : []
+            if (unique.length >= 3) return unique.slice(0, 3)
+            console.warn(
+                `[chat-with-file] suggestions attempt ${attempt}: ${unique.length} usable (finish: ${finishReason}):`,
+                reply.slice(0, 200),
+            )
         }
-        const unique = [...new Set(parsed.data.map((q) => q.trim()).filter((q) => q.length >= 5 && q.length <= 120))]
-        // Exactly 3: extra ones are dropped; fewer than 3 usable questions means no buttons rather than a partial set
-        if (unique.length < 3) {
-            console.warn(`[chat-with-file] suggestions: only ${unique.length} usable question(s), showing none`)
-            return []
-        }
-        return unique.slice(0, 3)
+        return []
     } catch (err) {
         console.warn('[chat-with-file] suggestions failed:', err instanceof Error ? err.message : err)
         return []

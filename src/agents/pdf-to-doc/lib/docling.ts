@@ -66,12 +66,21 @@ async function call(path: string, init: RequestInit = {}, timeoutMs = 30_000) {
     throw new FatalError(`Converter refused the file (${res.status}): ${detail}`)
 }
 
-// Uploads the PDF and starts the conversion; returns Docling's task id
-export async function startConversion(pdf: Uint8Array<ArrayBuffer>, fileName: string) {
+// OCR settings for one conversion. When not given, nothing extra is sent and Docling's defaults apply.
+export type OcrOptions = { force: boolean; languages?: string[]; preset?: string }
+
+// Uploads the PDF and starts the conversion; returns Docling's task id. `ocr` is only used by the scan flow.
+export async function startConversion(pdf: Uint8Array<ArrayBuffer>, fileName: string, ocr?: OcrOptions) {
     const form = new FormData()
     form.append('files', new Blob([pdf], { type: 'application/pdf' }), fileName)
     form.append('to_formats', 'json')
     form.append('image_export_mode', 'placeholder')
+    if (ocr) {
+        form.append('do_ocr', 'true')
+        form.append('force_ocr', String(ocr.force))
+        for (const lang of ocr.languages ?? []) form.append('ocr_lang', lang)
+        if (ocr.preset) form.append('ocr_preset', ocr.preset)
+    }
 
     const res = await call('/v1/convert/file/async', { method: 'POST', body: form }, 120_000)
     const body = (await res.json()) as { task_id?: string }

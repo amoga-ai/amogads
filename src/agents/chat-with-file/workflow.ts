@@ -5,7 +5,7 @@ import { filesFor, MAX_CHAT_CHARS, type FileRef, type ChatWithFileData } from '.
 import { buildDocx, checkDocling, emit, saveDocumentText, saveDoclingJson, startDocling, verifyPdf, suggestQuestions } from './steps'
 
 export type ChatWithFileInput = { userId: string; file: { key: string; name: string } }
-export type ConvertEvent = { action: 'convert' | 'chat' }
+export type ConvertEvent = { action: 'convert' | 'chat' | 'scan' }
 
 // Only the same user can wake their own run: the server builds this from the session, never from the browser
 export const convertHookToken = (runId: string, userId: string) => `chat-with-file:${runId}:${userId}`
@@ -43,22 +43,28 @@ export async function chatWithFile(input: ChatWithFileInput) {
 
         // 2. Create the Convert hook BEFORE showing the button, so even an instant click finds it
         const hook = createHook<ConvertEvent>({ token: convertHookToken(runId, input.userId) })
-        await emit(writable, [...say('uploaded', 'File uploaded successfully.'), card(runId, { stage: 'uploaded', source })])
+        await emit(writable, [...say('uploaded', 'File uploaded successfully.'), card(runId, { stage: 'uploaded', source, inputHint: 'Choose an option on the card to continue' })])
 
-        // 3. Wait for the Convert click) to // 3. Wait for a button click: Convert to Doc or Chat with file (max 24 h)
-        const clicked = await Promise.race([hook, sleep('24h').then(() => null)])
+        // 3. Clicks arrive through the same hook: first a button on the PDF, later "Chat with file" on the scanned doc
+        const clicks = hook[Symbol.asyncIterator]()
+        const nextClick = async () => {
+            const result = await Promise.race([clicks.next(), sleep('24h').then(() => null)])
+            return result && !result.done ? result.value : null
+        }
+        const clicked = await nextClick()
         if (!clicked) {
             await emit(
                 writable,
-                [card(runId, { stage: 'error', source, message: 'This conversion expired. Upload the file again to start over.' }), { type: 'finish' }],
+                [card(runId, { stage: 'error', source, message: 'This file expired. Upload it again to start over.' }), { type: 'finish' }],
                 true,
             )
             return { status: 'expired' as const }
         }
+        const scanning = clicked.action === 'scan'
 
         // 4. Convert with Docling, polling until done (max ~10 min)
-        await emit(writable, [card(runId, { stage: 'converting', source, progress: 10, message: 'Sending to converter…' })])
-        const taskId = await startDocling(source.key, source.name)
+        await emit(writable, [card(runId, { stage: 'converting', source, progress: 10, message: scanning ? 'Sending to scanner…' : 'Sending to converter…' })])
+        const taskId = await startDocling(source.key, source.name, scanning)
 
         // Poll Docling every few seconds until done; the limit is real time, not a number of polls
         const convertStart = Date.now() // deterministic inside workflows (replays see the same value)
@@ -72,7 +78,7 @@ export async function chatWithFile(input: ChatWithFileInput) {
             if (elapsed > MAX_CONVERT_MS) throw new FatalError('Conversion took too long. Please try again.')
 
             // Update the card only when what it shows changes (message, or progress in 5% steps)
-            const message = status === 'pending' ? 'Waiting in queue…' : 'Reading PDF structure…'
+            const message = status === 'pending' ? 'Waiting in queue…' : scanning ? 'Scanning pages (OCR)…' : 'Reading PDF structure…'
             const progress = 20 + Math.min(55, Math.floor(elapsed / 10_000) * 5)
             if (`${message}|${progress}` !== lastShown) {
                 lastShown = `${message}|${progress}`
@@ -83,24 +89,24 @@ export async function chatWithFile(input: ChatWithFileInput) {
         }
 
         // 5. Keep the JSON (needed by both paths)
-        await saveDoclingJson(taskId, paths.json)
+        const jsonKey = scanning ? paths.scanJson : paths.json
+        await saveDoclingJson(taskId, jsonKey)
 
-        // 6a. "Chat with file": keep the document as text for the AI, and say which file the chat is about
-        if (clicked.action === 'chat') {
-            await emit(writable, [card(runId, { stage: 'converting', source, progress: 90, message: 'Preparing the document for chat…' })])
-            const document = await saveDocumentText(paths.json, paths.text)
-            if (document.chars === 0) throw new FatalError('No readable text was found in this PDF.')
+        // Makes the document ready for chat: text for the AI, size check, suggestions, "You're now chatting…"
+        const startChat = async (fromKey: string, chatName: string, scanned?: FileRef) => {
+            await emit(writable, [card(runId, { stage: 'converting', source, scanned, progress: 90, message: 'Preparing the document for chat…' })])
+            const document = await saveDocumentText(fromKey, paths.text)
+            if (document.chars === 0) throw new FatalError('No readable text was found in this document.')
             if (document.chars > MAX_CHAT_CHARS) {
                 throw new FatalError(`This document is too large to chat with (about ${document.pages} pages). Please upload a shorter file.`)
             }
-            // Suggested questions (optional: an empty list just means no buttons)
-            await emit(writable, [card(runId, { stage: 'converting', source, progress: 95, message: 'Suggesting questions…' })])
-            const suggestions = await suggestQuestions(paths.text, source.name)
+            await emit(writable, [card(runId, { stage: 'converting', source, scanned, progress: 95, message: 'Suggesting questions…' })])
+            const suggestions = await suggestQuestions(paths.text, chatName)
             await emit(
                 writable,
                 [
-                    card(runId, { stage: 'chat-ready', source, document, suggestions, progress: 100 }),
-                    ...say('chat-ready', `You're now chatting with ${source.name}.`),
+                    card(runId, { stage: 'chat-ready', source, scanned, document, suggestions, progress: 100 }),
+                    ...say('chat-ready', `You're now chatting with ${chatName}.`),
                     { type: 'finish' },
                 ],
                 true,
@@ -108,11 +114,34 @@ export async function chatWithFile(input: ChatWithFileInput) {
             return { status: 'chat-ready' as const, document }
         }
 
-        // 6b. "Convert to Doc": build the Word file and show the result
-        await emit(writable, [card(runId, { stage: 'converting', source, progress: 85, message: 'Creating Word document…' })])
-        const { size } = await buildDocx(paths.json, paths.docx, baseName)
-        const result: FileRef = { key: paths.docx, name: `${baseName}.docx`, size }
+        // 6a. "Chat with file" on the PDF
+        if (clicked.action === 'chat') return await startChat(jsonKey, source.name)
 
+        // 6b. "Scan PDF": Word file from the scanned text, then wait for "Chat with file" on it
+        if (scanning) {
+            await emit(writable, [card(runId, { stage: 'converting', source, progress: 90, message: 'Creating the scanned Word document…' })])
+            const scannedName = `${baseName}-ocr.docx`
+            const { size } = await buildDocx(jsonKey, paths.scanDocx, `${baseName}-ocr`)
+            const scanned: FileRef = { key: paths.scanDocx, name: scannedName, size }
+            await emit(writable, [
+                card(runId, { stage: 'scanned', source, scanned, progress: 100, inputHint: 'Click "Chat with file" to ask questions' }),
+                ...say('scanned', 'Your scanned document is ready. Click "Chat with file" to ask questions about it.'),
+            ])
+
+            // Other buttons can't be clicked now; anything but "chat" is ignored
+            let next = await nextClick()
+            while (next && next.action !== 'chat') next = await nextClick()
+            if (!next) {
+                await emit(writable, [{ type: 'finish' }], true)
+                return { status: 'scanned' as const, scanned }
+            }
+            return await startChat(jsonKey, scannedName, scanned)
+        }
+
+        // 6c. "Convert to Doc": build the Word file and show the result
+        await emit(writable, [card(runId, { stage: 'converting', source, progress: 85, message: 'Creating Word document…' })])
+        const { size } = await buildDocx(jsonKey, paths.docx, baseName)
+        const result: FileRef = { key: paths.docx, name: `${baseName}.docx`, size }
         await emit(
             writable,
             [card(runId, { stage: 'done', source, result, progress: 100 }), ...say('done', 'Your Word document is ready.'), { type: 'finish' }],

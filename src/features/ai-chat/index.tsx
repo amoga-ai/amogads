@@ -140,6 +140,26 @@ export function AiChat() {
     return part && !part.data.options?.length ? part.data.requestId : undefined
   }, [messages])
 
+  // A card waiting for a button click can say what the input box should show meanwhile
+  const inputHint = useMemo(() => {
+    const last = messages[messages.length - 1]
+    if (last?.role !== 'assistant') return null
+    const cards = last.parts.filter((p) => p.type in AGENT_CARDS)
+    const data = (cards[cards.length - 1] as { data?: { inputHint?: unknown } } | undefined)?.data
+    return typeof data?.inputHint === 'string' ? data.inputHint : null
+  }, [messages])
+
+  // The file this chat is about: only the latest card counts, and only once it says "Ready to chat"
+  const chatDocument = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const cards = messages[i].parts.filter((p) => p.type in AGENT_CARDS)
+      if (!cards.length) continue
+      const data = (cards[cards.length - 1] as { data?: { stage?: string; source?: { key?: string } } }).data
+      return data?.stage === 'chat-ready' && data.source?.key ? { key: data.source.key } : null
+    }
+    return null
+  }, [messages])
+
   // Welcome line first, then the conversation; a question counts as answered once a later user message exists.
   const shownMessages = useMemo<Message[]>(() => {
     const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
@@ -173,19 +193,23 @@ export function AiChat() {
   // Cancels an unfinished upload if the user leaves the page.
   useEffect(() => () => uploadRef.current?.abort(), [])
 
-  // Sends the typed text; if the agent asked a typed question, it goes as the answer. File agents only take files.
+  // Sends the typed text: a question about the chat's file, an answer to the agent's typed question, or a normal message
   const send = useCallback(
     (text?: string) => {
-      if (takesFile) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
+      if (takesFile && !chatDocument) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
       const toSend = (text ?? input).trim()
       if (!toSend || busy) return
       sendMessage(
         { text: toSend },
-        pendingTextQuestion ? { body: { approval: { requestId: pendingTextQuestion, text: toSend } } } : undefined
+        chatDocument
+          ? { body: { document: chatDocument } }
+          : pendingTextQuestion
+            ? { body: { approval: { requestId: pendingTextQuestion, text: toSend } } }
+            : undefined
       )
       setInput('')
     },
-    [takesFile, agent, input, busy, sendMessage, pendingTextQuestion]
+    [takesFile, chatDocument, agent, input, busy, sendMessage, pendingTextQuestion]
   )
 
   // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
@@ -431,12 +455,12 @@ export function AiChat() {
                 }}
                 placeholder={
                   busy
-                    ? takesFile
-                      ? 'Working on your file…'
-                      : 'Thinking...'
-                    : pendingTextQuestion
-                      ? 'Type your answer...'
-                      : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
+                    ? inputHint ?? (takesFile ? 'Working on your file…' : 'Thinking...')
+                    : chatDocument
+                      ? 'Ask a question about the file…'
+                      : pendingTextQuestion
+                        ? 'Type your answer...'
+                        : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
                 }
               />
             </div>
