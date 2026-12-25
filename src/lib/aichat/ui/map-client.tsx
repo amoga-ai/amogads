@@ -1,6 +1,6 @@
 'use client'
 
-import { Map, MapMarker, MarkerContent, MarkerPopup } from '@/components/ui/map'
+import { Map, MapMarker, MarkerContent, MarkerPopup } from '@/design-system/components/builders/map'
 
 type MarkerData = {
   title: string

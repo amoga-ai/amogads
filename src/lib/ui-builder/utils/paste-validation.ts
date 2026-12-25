@@ -1,4 +1,4 @@
-import type { ComponentLayer, ComponentRegistry } from '@/components/ui/ui-builder/types';
+import type { ComponentLayer, ComponentRegistry } from '@/design-system/components/builders/ui-builder/types';
 import { canLayerAcceptChildren } from '@/lib/ui-builder/store/layer-utils';
 import { hasChildrenFieldOfTypeString } from '@/lib/ui-builder/store/schema-utils';
 

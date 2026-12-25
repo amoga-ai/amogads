@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, forwardRef, useImperativeHandle } from 'react'
 import { Card } from '@/components/ui/card'
-import { Map, MapMarker, MarkerContent, MarkerPopup } from '@/components/ui/map'
+import { Map, MapMarker, MarkerContent, MarkerPopup } from '@/design-system/components/builders/map'
 import { MapPopup } from './map-popup'
 import { ExplorePopup } from './explore-popup'
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_CONFIG } from '../constants/map-config'

@@ -1,6 +1,6 @@
 import { create, type StateCreator } from 'zustand';
 import type { ComponentType as ReactComponentType } from "react";
-import type { RegistryEntry, ComponentRegistry, BlockRegistry, FunctionRegistry, FunctionDefinition, ComponentLayer } from '@/components/ui/ui-builder/types';
+import type { RegistryEntry, ComponentRegistry, BlockRegistry, FunctionRegistry, FunctionDefinition, ComponentLayer } from '@/design-system/components/builders/ui-builder/types';
 
 /**
  * Clipboard state for copy/cut/paste operations

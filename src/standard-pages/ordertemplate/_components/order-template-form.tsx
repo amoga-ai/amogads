@@ -42,7 +42,7 @@ import {
   SingleSelectorList,
   SingleSelectorTrigger,
   SingleSelectorValue,
-} from "@/components/ui/single-select";
+} from "@/design-system/components/business/single-select";
 import { OrderTabs, type OrderTemplateStep } from "@/components/order-custom-components/order-tabs";
 
 const voucherSchema = z.object({

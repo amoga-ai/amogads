@@ -13,7 +13,7 @@ import { PhonePreview } from './components/phone-preview'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
-import { LineTab } from '@/components/ui/line-tab'
+import { LineTab } from '@/design-system/components/business/line-tab'
 import { Button } from '@/components/ui/button'
 import { ComingSoon } from '@/components/coming-soon'
 import {

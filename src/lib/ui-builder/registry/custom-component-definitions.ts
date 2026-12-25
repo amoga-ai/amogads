@@ -1,10 +1,10 @@
-import type { ComponentRegistry } from '@/components/ui/ui-builder/types';
+import type { ComponentRegistry } from '@/design-system/components/builders/ui-builder/types';
 import { z } from 'zod';
-import { Flexbox } from '@/components/ui/ui-builder/components/flexbox';
-import { Grid } from '@/components/ui/ui-builder/components/grid';
-import { CodePanel } from '@/components/ui/ui-builder/components/code-panel';
-import { Markdown } from "@/components/ui/ui-builder/components/markdown";
-import { Icon, iconNames } from "@/components/ui/ui-builder/components/icon";
+import { Flexbox } from '@/design-system/components/builders/ui-builder/components/flexbox';
+import { Grid } from '@/design-system/components/builders/ui-builder/components/grid';
+import { CodePanel } from '@/design-system/components/builders/ui-builder/components/code-panel';
+import { Markdown } from "@/design-system/components/builders/ui-builder/components/markdown";
+import { Icon, iconNames } from "@/design-system/components/builders/ui-builder/components/icon";
 import { classNameFieldOverrides, iconNameFieldOverrides, commonFieldOverrides, childrenAsTipTapFieldOverrides } from "@/lib/ui-builder/registry/form-field-overrides";
 
 /**
@@ -35,7 +35,7 @@ export const customComponentDefinitions: ComponentRegistry = {
               )
               .transform(Number),
         }),
-        from: "@/components/ui/ui-builder/flexbox",
+        from: "@/design-system/components/builders/ui-builder/flexbox",
         fieldOverrides: commonFieldOverrides()
     },
     Grid: {
@@ -64,7 +64,7 @@ export const customComponentDefinitions: ComponentRegistry = {
               )
               .transform(Number),
         }),
-        from: "@/components/ui/ui-builder/grid",
+        from: "@/design-system/components/builders/ui-builder/grid",
         fieldOverrides: commonFieldOverrides()
     },
     CodePanel: {
@@ -72,7 +72,7 @@ export const customComponentDefinitions: ComponentRegistry = {
         schema: z.object({
             className: z.string().optional(),
         }),
-        from: "@/components/ui/ui-builder/code-panel",
+        from: "@/design-system/components/builders/ui-builder/code-panel",
         fieldOverrides: {
             className:(layer)=> classNameFieldOverrides(layer)
         }
@@ -83,7 +83,7 @@ export const customComponentDefinitions: ComponentRegistry = {
             className: z.string().optional(),
             children: z.any().optional(),
         }),
-        from: "@/components/ui/ui-builder/markdown",
+        from: "@/design-system/components/builders/ui-builder/markdown",
         fieldOverrides: {
             className:(layer)=> classNameFieldOverrides(layer),
             children: (layer)=> childrenAsTipTapFieldOverrides(layer)
@@ -113,7 +113,7 @@ export const customComponentDefinitions: ComponentRegistry = {
                 .optional(),
             rotate: z.enum(["none", "90", "180", "270"]).default("none"),
         }),
-        from: "@/components/ui/ui-builder/icon",
+        from: "@/design-system/components/builders/ui-builder/icon",
         fieldOverrides: {
             className:(layer)=> classNameFieldOverrides(layer),
             iconName: (layer)=> iconNameFieldOverrides(layer)

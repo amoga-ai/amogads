@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { Card, CardContent } from '@/components/ui/card'
 
-const DynamicMap = dynamic(() => import('@/components/ui/leaflet-map'), {
+const DynamicMap = dynamic(() => import('@/design-system/components/builders/leaflet-map'), {
   ssr: false,
   loading: () => <div className='flex h-full items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground'>Loading map...</div>,
 })

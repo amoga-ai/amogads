@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { MinimalTiptapEditor } from '@/components/ui/minimal-tiptap'
+import { MinimalTiptapEditor } from '@/design-system/components/builders/minimal-tiptap'
 import { Content } from '@tiptap/react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
