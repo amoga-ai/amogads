@@ -1,5 +1,3 @@
-import { mergeProps } from "@base-ui/react/merge-props"
-import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/tiptap-utils"
 import { Separator } from "@/components/tiptap-ui-primitive/separator"
@@ -33,22 +31,6 @@ function ButtonGroup({
   )
 }
 
-function ButtonGroupText({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"div">) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
-      { className: cn("tiptap-button-group-text", className) },
-      props
-    ),
-    render,
-    state: { slot: "tiptap-button-group-text" },
-  })
-}
-
 function ButtonGroupSeparator({
   className,
   orientation = "vertical",
@@ -67,6 +49,5 @@ function ButtonGroupSeparator({
 export {
   ButtonGroup,
   ButtonGroupSeparator,
-  ButtonGroupText,
   buttonGroupVariants,
 }

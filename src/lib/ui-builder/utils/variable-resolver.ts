@@ -1,6 +1,6 @@
 import React from 'react';
-import type { Variable, PropValue, ComponentLayer, FunctionRegistry } from '@/components/ui/ui-builder/types';
-import { isVariableReference } from '@/components/ui/ui-builder/types';
+import type { Variable, PropValue, ComponentLayer, FunctionRegistry } from '@/design-system/components/builders/ui-builder/types';
+import { isVariableReference } from '@/design-system/components/builders/ui-builder/types';
 
 /**
  * Resolves a variable reference in layer children to its actual value

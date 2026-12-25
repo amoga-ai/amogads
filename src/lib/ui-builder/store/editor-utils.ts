@@ -1,6 +1,6 @@
 import type { ComponentType as ReactComponentType } from "react";
-import type { ComponentRegistry, ComponentLayer, RegistryEntry } from '@/components/ui/ui-builder/types';
-import type { FieldConfigItem } from "@/components/ui/auto-form/types";
+import type { ComponentRegistry, ComponentLayer, RegistryEntry } from '@/design-system/components/builders/ui-builder/types';
+import type { FieldConfigItem } from "@/design-system/components/builders/auto-form/types";
 
 // Cache for field overrides to avoid regenerating them
 const fieldOverrideCache = new Map<string, Record<string, FieldConfigItem>>();

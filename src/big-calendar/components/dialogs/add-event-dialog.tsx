@@ -20,7 +20,7 @@ import { Dialog, DialogHeader, DialogClose, DialogContent, DialogTrigger, Dialog
 
 import { eventSchema } from "@/big-calendar/schemas";
 
-import type { TimeValue } from "react-aria-components";
+import type { TimeValue } from "@/features/big-calendar/ui/time-input";
 import type { TEventFormData } from "@/big-calendar/schemas";
 
 interface IProps {

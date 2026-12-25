@@ -9,7 +9,7 @@ import {
   Map as ShadcnMap,
   MapMarker as ShadcnMapMarker,
   MarkerContent,
-} from "@/components/ui/map";
+} from "@/design-system/components/builders/map";
 
 import { getJsonProps } from "../helpers";
 import { defineComponent } from "../json-component";

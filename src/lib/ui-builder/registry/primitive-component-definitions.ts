@@ -1,4 +1,4 @@
-import type { ComponentRegistry } from '@/components/ui/ui-builder/types';
+import type { ComponentRegistry } from '@/design-system/components/builders/ui-builder/types';
 import { z } from 'zod';
 import { childrenAsTextareaFieldOverrides, classNameFieldOverrides, commonFieldOverrides, functionPropFieldOverrides } from "@/lib/ui-builder/registry/form-field-overrides";
 

@@ -95,7 +95,7 @@ import { TypingIndicator } from './typing-indicator'
 
 // FEATURE 1: Emoji Picker (Lazy loaded to optimize bundle size)
 const EmojiPicker = dynamic(() => import('./emoji-picker'), { ssr: false })
-const LeafletMap = dynamic(() => import('@/components/ui/leaflet-map'), {
+const LeafletMap = dynamic(() => import('@/design-system/components/builders/leaflet-map'), {
   ssr: false,
 })
 

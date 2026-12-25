@@ -1,7 +1,7 @@
-import type { ComponentLayer, BlockDefinition, BlockRegistry } from '@/components/ui/ui-builder/types';
+import type { ComponentLayer, BlockDefinition, BlockRegistry } from '@/design-system/components/builders/ui-builder/types';
 
 // Re-export types for backward compatibility
-export type { BlockDefinition, BlockRegistry } from '@/components/ui/ui-builder/types';
+export type { BlockDefinition, BlockRegistry } from '@/design-system/components/builders/ui-builder/types';
 
 /**
  * Helper to create a simple text span layer

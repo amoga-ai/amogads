@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { getCookie } from '../../lib/cookies'
-import { cn } from '../../lib/utils'
-import { LayoutProvider, useLayout } from '../../context/layout-provider'
-import { SearchProvider } from '../../context/search-provider'
-import { SidebarInset, SidebarProvider } from '../components/ui/sidebar'
-import { AppSidebar } from '@/components/layout/app-sidebar'
-import { SkipToMain } from '@/components/skip-to-main'
+import { getCookie } from '@/lib/cookies'
+import { cn } from '@/lib/utils'
+import { LayoutProvider, useLayout } from '@/context/layout-provider'
+import { SearchProvider } from '@/context/search-provider'
+import { SidebarInset, SidebarProvider } from '@/design-system/components/ui/sidebar'
+import { AppSidebar } from './app-sidebar'
+import { SkipToMain } from '@/design-system/components/business/skip-to-main'
 import { NotFoundError } from '@/features/errors/not-found-error'
 
 type AuthenticatedLayoutProps = {

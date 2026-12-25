@@ -4,7 +4,7 @@ import { type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronRight, X } from 'lucide-react'
-import { useLayout } from '../../context/layout-provider'
+import { useLayout } from '@/context/layout-provider'
 import {
   Collapsible,
   CollapsibleContent,
@@ -39,7 +39,7 @@ import {
   type NavGroup as NavGroupProps,
 } from './types'
 
-import { cn } from '../../lib/utils'
+import { cn } from '@/lib/utils'
 
 export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile, openMobile, setOpenMobile } = useSidebar()

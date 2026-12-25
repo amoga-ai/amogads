@@ -3,11 +3,11 @@
 import { useEffect } from 'react'
 import { Bell } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { Header } from '@/components/layout/header'
-import { Search } from '@/components/search'
+import { Header } from './header'
+import { Search } from '../components/business/search'
 import { Button } from '../components/ui/button'
-import { useAuthStore } from '../../stores/auth-store'
-import { useNotificationStore } from '../../stores/notification-store'
+import { useAuthStore } from '@/stores/auth-store'
+import { useNotificationStore } from '@/stores/notification-store'
 
 type AppHeaderProps = {
   title: string

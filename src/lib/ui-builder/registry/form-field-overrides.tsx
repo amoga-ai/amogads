@@ -5,16 +5,16 @@ import {
   FormItem,
   FormLabel,
 } from "@/components/ui/form";
-import { ChildrenSearchableSelect } from "@/components/ui/ui-builder/internal/form-fields/children-searchable-select";
+import { ChildrenSearchableSelect } from "@/design-system/components/builders/ui-builder/internal/form-fields/children-searchable-select";
 import type {
   AutoFormInputComponentProps,
   ComponentLayer,
   FieldConfigFunction,
   Variable,
-} from "@/components/ui/ui-builder/types";
-import IconNameField from "@/components/ui/ui-builder/internal/form-fields/iconname-field";
+} from "@/design-system/components/builders/ui-builder/types";
+import IconNameField from "@/design-system/components/builders/ui-builder/internal/form-fields/iconname-field";
 import { Textarea } from "@/components/ui/textarea";
-import { MinimalTiptapEditor } from "@/components/ui/minimal-tiptap";
+import { MinimalTiptapEditor } from "@/design-system/components/builders/minimal-tiptap";
 import {
   Tooltip,
   TooltipContent,
@@ -33,7 +33,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useEditorStore } from "@/lib/ui-builder/store/editor-store";
 import { Card, CardContent } from "@/components/ui/card";
-import BreakpointClassNameControl from "@/components/ui/ui-builder/internal/form-fields/classname-control";
+import BreakpointClassNameControl from "@/design-system/components/builders/ui-builder/internal/form-fields/classname-control";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {

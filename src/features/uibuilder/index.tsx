@@ -1,7 +1,7 @@
 import React from 'react'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
-import UIBuilder from '@/components/ui/ui-builder'
+import UIBuilder from '@/design-system/components/builders/ui-builder'
 import { primitiveComponentDefinitions } from '@/lib/ui-builder/registry/primitive-component-definitions'
 import { customComponentDefinitions } from '@/lib/ui-builder/registry/custom-component-definitions'
 import { shadcnComponentDefinitions } from '@/lib/ui-builder/registry/shadcn-component-definitions'

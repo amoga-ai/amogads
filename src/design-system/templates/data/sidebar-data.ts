@@ -4,14 +4,24 @@ import {
   Settings,
   Command,
   Bot,
+  Workflow,
   SearchIcon,
   ChartArea,
   Map,
   Route,
   Link,
   Ticket,
+  ClipboardList,
+  FolderOpen,
+  CalendarDays,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
+import { hasAgentPage, listAgents } from '@/agents/registry'
+
+// One menu item per agent with its own page and showInSidebar on, linking to /<id>
+const agentItems = listAgents()
+  .filter((a) => hasAgentPage(a) && a.layout.showInSidebar)
+  .map((a) => ({ title: a.name, url: `/${a.id}`, icon: Bot }))
 
 export const sidebarData: SidebarData = {
   user: {
@@ -33,6 +43,11 @@ export const sidebarData: SidebarData = {
       title: 'Menu',
       items: [
         {
+          title: 'Big Calendar',
+          url: '/big-calendar',
+          icon: CalendarDays,
+        },
+        {
           title: 'Message',
           url: '/message',
           icon: Mail,
@@ -53,9 +68,24 @@ export const sidebarData: SidebarData = {
           icon: Ticket,
         },
         {
+          title: 'Order Template',
+          url: '/ordertemplate',
+          icon: ClipboardList,
+        },
+        {
+          title: 'Files Template',
+          url: '/filestempalte',
+          icon: FolderOpen,
+        },
+        {
           title: 'AI Chat',
           url: '/ai_chat',
           icon: Bot,
+        },
+        {
+          title: 'Agent Flow Runs',
+          url: '/agent_flow_runs',
+          icon: Workflow,
         },
         {
           title: 'AI Search',
@@ -84,7 +114,7 @@ export const sidebarData: SidebarData = {
         },
       ],
     },
-
+    ...(agentItems.length ? [{ title: 'Agents', items: agentItems }] : []),
     {
       title: 'Other',
       items: [

@@ -1,7 +1,7 @@
 import type { LayerStore } from "@/lib/ui-builder/store/layer-store";
-import type { ComponentLayer, ComponentRegistry } from '@/components/ui/ui-builder/types';
+import type { ComponentLayer, ComponentRegistry } from '@/design-system/components/builders/ui-builder/types';
 import { getDefaultProps } from '@/lib/ui-builder/store/schema-utils';
-import { TAILWIND_V4_COLOR_KEYS } from '@/components/ui/ui-builder/internal/utils/base-colors';
+import { TAILWIND_V4_COLOR_KEYS } from '@/design-system/components/builders/ui-builder/internal/utils/base-colors';
 
 /**
  * Recursively visits each layer in the layer tree and applies the provided visitor function to each layer.

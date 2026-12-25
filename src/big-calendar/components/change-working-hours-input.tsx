@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { TimeInput } from "@/features/big-calendar/ui/time-input";
 
-import type { TimeValue } from "react-aria-components";
+import type { TimeValue } from "@/features/big-calendar/ui/time-input";
 import { TooltipContent } from "@/components/ui/tooltip";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { TooltipProvider } from "@/components/ui/tooltip";

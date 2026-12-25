@@ -1,4 +1,4 @@
-import type { ComponentRegistry, ComponentLayer } from '@/components/ui/ui-builder/types';
+import type { ComponentRegistry, ComponentLayer } from '@/design-system/components/builders/ui-builder/types';
 import { z } from 'zod';
 import { customComponentDefinitions } from '@/lib/ui-builder/registry/custom-component-definitions';
 
