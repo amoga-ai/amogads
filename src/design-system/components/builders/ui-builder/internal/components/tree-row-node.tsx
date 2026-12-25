@@ -3,7 +3,7 @@
 import React, { useCallback, useState, memo, useMemo } from "react";
 import type { NodeAttrs } from "he-tree-react";
 import isDeepEqual from "fast-deep-equal";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import {
   ChevronDown,
   ChevronRight,
@@ -19,7 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/design-system/components/ui/dropdown-menu";
 import { AddComponentsPopover } from "@/design-system/components/builders/ui-builder/internal/components/add-component-popover";
 import { NameEdit } from "@/design-system/components/builders/ui-builder/internal/components/name-edit";
 import { useEditorStore } from "@/lib/ui-builder/store/editor-store";

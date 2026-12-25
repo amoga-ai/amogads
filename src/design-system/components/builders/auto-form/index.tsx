@@ -1,5 +1,5 @@
 "use client";
-import { Form } from "@/components/ui/form";
+import { Form } from "@/design-system/components/ui/form";
 import React, { useState } from "react";
 import type {
   DefaultValues,
@@ -9,7 +9,7 @@ import type {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 

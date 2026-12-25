@@ -1,5 +1,5 @@
-import { DatePicker } from "@/components/ui/date-picker";
-import { FormControl, FormItem, FormMessage } from "@/components/ui/form";
+import { DatePicker } from "@/design-system/components/ui/date-picker";
+import { FormControl, FormItem, FormMessage } from "@/design-system/components/ui/form";
 import AutoFormLabel from "../common/label";
 import AutoFormTooltip from "../common/tooltip";
 import type { AutoFormInputComponentProps } from "../types";

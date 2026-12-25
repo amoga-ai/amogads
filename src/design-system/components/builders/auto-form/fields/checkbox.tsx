@@ -1,5 +1,5 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { FormControl, FormItem } from "@/components/ui/form";
+import { Checkbox } from "@/design-system/components/ui/checkbox";
+import { FormControl, FormItem } from "@/design-system/components/ui/form";
 import AutoFormTooltip from "../common/tooltip";
 import type { AutoFormInputComponentProps } from "../types";
 import AutoFormLabel from "../common/label";

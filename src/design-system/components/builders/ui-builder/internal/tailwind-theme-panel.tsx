@@ -5,15 +5,15 @@ import {
   type BaseColor,
   TAILWIND_V4_COLOR_KEYS,
 } from "@/design-system/components/builders/ui-builder/internal/utils/base-colors";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/design-system/components/ui/button";
+import { Label } from "@/design-system/components/ui/label";
 import { CheckIcon, InfoIcon, MoonIcon, SunIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   useLayerStore,
 } from "@/lib/ui-builder/store/layer-store";
 import type { ComponentLayer } from '@/design-system/components/builders/ui-builder/types';
-import { Toggle } from "@/components/ui/toggle";
+import { Toggle } from "@/design-system/components/ui/toggle";
 
 const RESET_THEME_PROPS = {
   style: undefined,

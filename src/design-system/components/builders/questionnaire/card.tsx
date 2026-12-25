@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { Questionnaire } from '@shadcn/react/questionnaire'
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/design-system/components/ui/card'
 import {
   questionnairePrimaryButtonClassName,
   questionnaireSecondaryButtonClassName,

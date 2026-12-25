@@ -2,9 +2,9 @@
 
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/design-system/components/ui/button"
+import { Label } from "@/design-system/components/ui/label"
+import { Input } from "@/design-system/components/ui/input"
 
 interface ImageEditBlockProps {
   editor: Editor

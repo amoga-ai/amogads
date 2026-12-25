@@ -1,6 +1,6 @@
 'use client'
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design-system/components/ui/tabs";
 import {
   useLayerStore,
 } from "@/lib/ui-builder/store/layer-store";

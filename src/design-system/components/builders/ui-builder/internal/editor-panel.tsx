@@ -20,10 +20,10 @@ import { DndContextProvider, useComponentDragContext } from "@/lib/ui-builder/co
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/lib/ui-builder/store/editor-store";
 import { AddComponentsPopover } from "@/design-system/components/builders/ui-builder/internal/components/add-component-popover";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import { ResizableWrapper } from "@/design-system/components/builders/ui-builder/internal/canvas/resizable-wrapper";
 import AutoFrame from "@/design-system/components/builders/ui-builder/internal/canvas/auto-frame";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/design-system/components/ui/tooltip";
 import { LayerContextMenuPortal } from "@/design-system/components/builders/ui-builder/internal/components/layer-context-menu-portal";
 
 // Static style objects to prevent recreation on every render

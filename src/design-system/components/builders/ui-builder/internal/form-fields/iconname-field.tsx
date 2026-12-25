@@ -6,7 +6,7 @@ import {
   FormLabel,
   FormControl,
   FormDescription,
-} from "@/components/ui/form";
+} from "@/design-system/components/ui/form";
 import MultipleSelector, {
   type Option,
 } from "@/design-system/components/builders/ui-builder/internal/components/multi-select";

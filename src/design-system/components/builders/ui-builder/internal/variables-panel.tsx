@@ -1,17 +1,17 @@
 "use client";
 
 import React, { useCallback, useState, useMemo } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/design-system/components/ui/button";
+import { Input } from "@/design-system/components/ui/input";
+import { Label } from "@/design-system/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+} from "@/design-system/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/design-system/components/ui/card";
 import { Trash2, Plus, Edit2, Check, X } from "lucide-react";
 import { useLayerStore } from "@/lib/ui-builder/store/layer-store";
 import type { Variable, FunctionRegistry } from "@/design-system/components/builders/ui-builder/types";

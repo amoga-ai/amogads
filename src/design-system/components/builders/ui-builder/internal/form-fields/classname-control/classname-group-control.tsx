@@ -1,8 +1,8 @@
 'use client'
 
 import { CONFIG, type ConfigItem, type StateType } from "@/design-system/components/builders/ui-builder/internal/form-fields/classname-control/config";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/design-system/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/design-system/components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
 import { useMemo, useCallback } from "react";
 

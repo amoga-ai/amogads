@@ -4,17 +4,17 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
+} from "@/design-system/components/ui/accordion";
+import { Button } from "@/design-system/components/ui/button";
 import {
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+} from "@/design-system/components/ui/form";
+import { Input } from "@/design-system/components/ui/input";
+import { Separator } from "@/design-system/components/ui/separator";
 import { Plus, Trash } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import * as z from "zod";

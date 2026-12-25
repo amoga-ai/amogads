@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   useLayerStore,
 } from "@/lib/ui-builder/store/layer-store";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import AutoForm from "@/design-system/components/builders/auto-form";
 import { addDefaultValues } from "@/lib/ui-builder/store/schema-utils";
 import type { ComponentLayer } from "@/design-system/components/builders/ui-builder/types";

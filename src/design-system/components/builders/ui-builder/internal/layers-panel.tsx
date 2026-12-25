@@ -24,7 +24,7 @@ import {
 } from "@/design-system/components/builders/ui-builder/internal/components/tree-row-node";
 import { DevProfiler } from "@/design-system/components/builders/ui-builder/internal/components/dev-profiler";
 import { AddComponentsPopover } from "@/design-system/components/builders/ui-builder/internal/components/add-component-popover";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/design-system/components/ui/button";
 import { DividerControl } from "@/design-system/components/builders/ui-builder/internal/components/divider-control";
 
 interface LayersPanelProps {

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { AddComponentsPopover } from "@/design-system/components/builders/ui-builder/internal/components/add-component-popover";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import { PlusCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 

@@ -1,9 +1,9 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from "react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/design-system/components/ui/button"
 import { Check, X as XIcon } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/design-system/components/ui/input"
 
 interface NameEditProps {
   initialName: string

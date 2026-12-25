@@ -7,8 +7,8 @@ import {
   useLayerStore,
 } from "@/lib/ui-builder/store/layer-store";
 import type { ComponentLayer } from '@/design-system/components/builders/ui-builder/types';
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/design-system/components/ui/button";
+import { Badge } from "@/design-system/components/ui/badge";
 import { AddComponentsPopover } from "@/design-system/components/builders/ui-builder/internal/components/add-component-popover";
 import { hasLayerChildren } from "@/lib/ui-builder/store/layer-utils";
 

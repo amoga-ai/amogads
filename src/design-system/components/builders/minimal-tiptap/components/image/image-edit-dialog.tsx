@@ -2,7 +2,7 @@
 
 import type { Editor } from "@tiptap/react"
 import type { VariantProps } from "class-variance-authority"
-import type { toggleVariants } from "@/components/ui/toggle"
+import type { toggleVariants } from "@/design-system/components/ui/toggle"
 import { useState } from "react"
 import { ImageIcon } from "@radix-ui/react-icons"
 import { ToolbarButton } from "../toolbar-button"
@@ -13,7 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
+} from "@/design-system/components/ui/dialog"
 import { ImageEditBlock } from "./image-edit-block"
 
 interface ImageEditDialogProps extends VariantProps<typeof toggleVariants> {

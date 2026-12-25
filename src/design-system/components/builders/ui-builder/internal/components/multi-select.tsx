@@ -5,13 +5,13 @@ import { X } from "lucide-react";
 import * as React from "react";
 import { forwardRef, useEffect, useMemo, useCallback } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/design-system/components/ui/badge";
 import {
   Command,
   CommandGroup,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/design-system/components/ui/command";
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
 

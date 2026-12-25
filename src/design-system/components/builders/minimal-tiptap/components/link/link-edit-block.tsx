@@ -1,10 +1,10 @@
 'use client'
 
 import * as React from "react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/design-system/components/ui/button"
+import { Label } from "@/design-system/components/ui/label"
+import { Switch } from "@/design-system/components/ui/switch"
+import { Input } from "@/design-system/components/ui/input"
 import { cn } from "@/lib/utils"
 
 export interface LinkEditorProps extends React.ComponentProps<"div"> {

@@ -8,7 +8,7 @@ import {
   type ComponentRegistry,
   type ComponentLayer,
 } from "@/design-system/components/builders/ui-builder/types";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import AutoForm from "@/design-system/components/builders/auto-form";
 import { generateFieldOverrides } from "@/lib/ui-builder/store/editor-utils";
 import { addDefaultValues } from "@/lib/ui-builder/store/schema-utils";
@@ -16,7 +16,7 @@ import { getBaseType } from "@/design-system/components/builders/auto-form/helpe
 import { isVariableReference } from "@/lib/ui-builder/utils/variable-resolver";
 import { resolveVariableReferences } from "@/lib/ui-builder/utils/variable-resolver";
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/design-system/components/ui/tabs";
 import { CodeBlock } from "@/design-system/components/builders/ui-builder/components/codeblock";
 import { generateLayerCode } from "@/design-system/components/builders/ui-builder/internal/utils/templates";
 import { cn } from "@/lib/utils";

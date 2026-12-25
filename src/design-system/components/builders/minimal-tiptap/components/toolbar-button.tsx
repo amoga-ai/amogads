@@ -4,8 +4,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
-import { Toggle } from "@/components/ui/toggle"
+} from "@/design-system/components/ui/tooltip"
+import { Toggle } from "@/design-system/components/ui/toggle"
 import { cn } from "@/lib/utils"
 
 interface ToolbarButtonProps extends React.ComponentProps<typeof Toggle> {

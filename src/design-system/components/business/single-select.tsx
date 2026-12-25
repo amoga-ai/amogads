@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Check, Search, X } from "lucide-react";
-import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
-import { Badge } from "@/components/ui/badge";
+import { Command, CommandEmpty, CommandItem, CommandList } from "@/design-system/components/ui/command";
+import { Badge } from "@/design-system/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 type SingleSelectContextValue = {

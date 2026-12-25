@@ -19,7 +19,7 @@ import {
   PanelLeft,
   PanelRight,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -29,7 +29,7 @@ import {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@/design-system/components/ui/dialog";
 import { useLayerStore } from "@/lib/ui-builder/store/layer-store";
 import LayerRenderer from "@/design-system/components/builders/ui-builder/layer-renderer";
 import { useTheme } from "next-themes";
@@ -39,12 +39,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+} from "@/design-system/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/design-system/components/ui/popover";
 import {
   Command,
   CommandEmpty,
@@ -54,8 +54,8 @@ import {
   CommandList,
   CommandSeparator,
   CommandShortcut,
-} from "@/components/ui/command";
-import { Input } from "@/components/ui/input";
+} from "@/design-system/components/ui/command";
+import { Input } from "@/design-system/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CodePanel } from "@/design-system/components/builders/ui-builder/components/code-panel";
 import {
@@ -70,7 +70,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/design-system/components/ui/tooltip";
 import {
   type KeyCombination,
   useKeyboardShortcuts,

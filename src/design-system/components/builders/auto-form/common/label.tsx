@@ -1,4 +1,4 @@
-import { FormLabel } from "@/components/ui/form";
+import { FormLabel } from "@/design-system/components/ui/form";
 import { cn } from "@/lib/utils";
 
 function AutoFormLabel({

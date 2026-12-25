@@ -1,6 +1,6 @@
 'use client'
 
-import { TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TabsList, TabsTrigger } from '@/design-system/components/ui/tabs'
 
 const TABS = [
   { value: 'profile', label: 'Profile' },

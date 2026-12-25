@@ -7,15 +7,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/design-system/components/ui/dropdown-menu";
 
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/design-system/components/ui/tooltip";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system/components/ui/button";
 import { ChevronDown, XIcon } from "lucide-react";
 
 type ToggleGroupProps = {

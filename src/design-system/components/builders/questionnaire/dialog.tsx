@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+} from '@/design-system/components/ui/dialog'
+import { Button } from '@/design-system/components/ui/button'
 import {
   questionnairePrimaryButtonClassName,
   questionnaireSecondaryButtonClassName,

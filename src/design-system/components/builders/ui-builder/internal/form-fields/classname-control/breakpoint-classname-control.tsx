@@ -5,8 +5,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@/design-system/components/ui/tooltip";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/design-system/components/ui/tabs";
 import ClassNameMultiselect from "@/design-system/components/builders/ui-builder/internal/form-fields/classname-control/classname-multiselect";
 import { ClassNameItemControl } from "@/design-system/components/builders/ui-builder/internal/form-fields/classname-control/classname-item-control";
 import {
@@ -14,8 +14,8 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
+} from "@/design-system/components/ui/accordion";
+import { Badge } from "@/design-system/components/ui/badge";
 
 interface BreakpointClassNameControlProps {
   onChange?: (classes: string) => void;

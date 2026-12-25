@@ -4,7 +4,7 @@ import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import type { FormatAction } from "../../types"
 import type { VariantProps } from "class-variance-authority"
-import type { toggleVariants } from "@/components/ui/toggle"
+import type { toggleVariants } from "@/design-system/components/ui/toggle"
 import { cn } from "@/lib/utils"
 import { CaretDownIcon, LetterCaseCapitalizeIcon } from "@radix-ui/react-icons"
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/design-system/components/ui/dropdown-menu"
 import { ToolbarButton } from "../toolbar-button"
 import { ShortcutKey } from "../shortcut-key"
 

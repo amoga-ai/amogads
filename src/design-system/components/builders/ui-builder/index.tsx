@@ -6,13 +6,13 @@ import EditorPanel from "@/design-system/components/builders/ui-builder/internal
 import PropsPanel from "@/design-system/components/builders/ui-builder/internal/props-panel";
 import { NavBar } from "@/design-system/components/builders/ui-builder/internal/components/nav";
 import { ThemeProvider } from "next-themes";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/design-system/components/ui/tabs";
 import {
   ResizablePanel,
   ResizableHandle,
   ResizablePanelGroup,
-} from "@/components/ui/resizable";
-import { Button } from "@/components/ui/button";
+} from "@/design-system/components/ui/resizable";
+import { Button } from "@/design-system/components/ui/button";
 import { useLayerStore } from "@/lib/ui-builder/store/layer-store";
 import { useStore } from "@/hooks/use-store";
 import { useEditorStore } from "@/lib/ui-builder/store/editor-store";
@@ -29,8 +29,8 @@ import { TailwindThemePanel } from "@/design-system/components/builders/ui-build
 import { ConfigPanel } from "@/design-system/components/builders/ui-builder/internal/config-panel";
 import { VariablesPanel } from "@/design-system/components/builders/ui-builder/internal/variables-panel";
 import { LibraryPanel } from "@/design-system/components/builders/ui-builder/internal/library-panel";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/design-system/components/ui/tooltip";
+import { Toaster } from "@/design-system/components/ui/sonner";
 
 /**
  * TabsContentConfig defines the structure for the content of the page config panel tabs.
