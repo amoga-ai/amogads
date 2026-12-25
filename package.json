@@ -216,7 +216,6 @@
     "platejs": "^53.5.8",
     "radix-ui": "^1.6.0",
     "react": "^19.3.1",
-    "react-aria-components": "1.6.0",
     "react-day-picker": "^10.0.1",
     "react-dnd": "16.0.1",
     "react-dnd-html5-backend": "16.0.1",

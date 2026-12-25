@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { TimeInput } from "@/features/big-calendar/ui/time-input";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 
-import type { TimeValue } from "react-aria-components";
+import type { TimeValue } from "@/features/big-calendar/ui/time-input";
 
 export function ChangeVisibleHoursInput() {
   const { visibleHours, setVisibleHours } = useCalendar();
