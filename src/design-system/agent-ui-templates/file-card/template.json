@@ -1,0 +1,234 @@
+{
+    "root": "card",
+    "state": {
+        "stage": "uploaded",
+        "busy": false,
+        "files": [],
+        "actions": [],
+        "progress": {
+            "value": 0,
+            "message": ""
+        },
+        "info": "",
+        "suggestions": [],
+        "error": "",
+        "canRestart": false
+    },
+    "elements": {
+        "card": {
+            "type": "Card",
+            "props": {
+                "title": null,
+                "description": null,
+                "maxWidth": "lg",
+                "centered": null
+            },
+            "children": [
+                "files",
+                "actions",
+                "progress",
+                "info",
+                "suggestionsLabel",
+                "suggestions",
+                "error",
+                "restart"
+            ]
+        },
+        "files": {
+            "type": "Stack",
+            "props": {
+                "direction": "vertical",
+                "gap": "sm",
+                "align": null,
+                "justify": null
+            },
+            "repeat": {
+                "statePath": "/files"
+            },
+            "children": [
+                "file"
+            ]
+        },
+        "file": {
+            "type": "DownloadViewCard",
+            "props": {
+                "fileName": {
+                    "$item": "name"
+                },
+                "fileType": null,
+                "subtitle": {
+                    "$item": "subtitle"
+                },
+                "url": {
+                    "$item": "downloadUrl"
+                }
+            },
+            "on": {
+                "view": {
+                    "action": "openFile",
+                    "params": {
+                        "url": {
+                            "$template": "${viewUrl}"
+                        },
+                        "name": {
+                            "$template": "${name}"
+                        }
+                    }
+                }
+            },
+            "children": []
+        },
+        "actions": {
+            "type": "Stack",
+            "props": {
+                "direction": "horizontal",
+                "gap": "sm",
+                "align": null,
+                "justify": null
+            },
+            "repeat": {
+                "statePath": "/actions"
+            },
+            "children": [
+                "actionButton"
+            ]
+        },
+        "actionButton": {
+            "type": "Button",
+            "props": {
+                "label": {
+                    "$item": "label"
+                },
+                "variant": {
+                    "$item": "variant"
+                },
+                "disabled": {
+                    "$state": "/busy"
+                }
+            },
+            "on": {
+                "press": {
+                    "action": "runAction",
+                    "params": {
+                        "action": {
+                            "$template": "${action}"
+                        }
+                    }
+                }
+            },
+            "children": []
+        },
+        "progress": {
+            "type": "Progress",
+            "props": {
+                "value": {
+                    "$state": "/progress/value"
+                },
+                "max": null,
+                "label": {
+                    "$state": "/progress/message"
+                }
+            },
+            "visible": {
+                "$state": "/stage",
+                "eq": "converting"
+            },
+            "children": []
+        },
+        "info": {
+            "type": "Text",
+            "props": {
+                "text": {
+                    "$state": "/info"
+                },
+                "variant": "muted"
+            },
+            "visible": {
+                "$state": "/info"
+            },
+            "children": []
+        },
+        "suggestionsLabel": {
+            "type": "Text",
+            "props": {
+                "text": "Suggested questions",
+                "variant": "muted"
+            },
+            "visible": {
+                "$state": "/suggestions/0"
+            },
+            "children": []
+        },
+        "suggestions": {
+            "type": "Stack",
+            "props": {
+                "direction": "horizontal",
+                "gap": "sm",
+                "align": null,
+                "justify": null
+            },
+            "repeat": {
+                "statePath": "/suggestions"
+            },
+            "children": [
+                "suggestion"
+            ]
+        },
+        "suggestion": {
+            "type": "Button",
+            "props": {
+                "label": {
+                    "$item": "text"
+                },
+                "variant": "outline",
+                "disabled": {
+                    "$state": "/busy"
+                }
+            },
+            "on": {
+                "press": {
+                    "action": "sendMessage",
+                    "params": {
+                        "text": {
+                            "$template": "${text}"
+                        }
+                    }
+                }
+            },
+            "children": []
+        },
+        "error": {
+            "type": "Alert",
+            "props": {
+                "title": "Something went wrong",
+                "message": {
+                    "$state": "/error"
+                },
+                "type": "error"
+            },
+            "visible": {
+                "$state": "/stage",
+                "eq": "error"
+            },
+            "children": []
+        },
+        "restart": {
+            "type": "Button",
+            "props": {
+                "label": "Start new chat",
+                "variant": "outline",
+                "disabled": null
+            },
+            "visible": {
+                "$state": "/canRestart"
+            },
+            "on": {
+                "press": {
+                    "action": "newChat",
+                    "params": {}
+                }
+            },
+            "children": []
+        }
+    }
+}

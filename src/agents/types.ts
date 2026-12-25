@@ -1,5 +1,6 @@
 // Agent settings (agent.json): the shape, validation rules and TypeScript type used across the app.
 import { z } from 'zod'
+import { AGENT_UI_TEMPLATE_NAMES } from '@/design-system/agent-ui-templates'
 
 const agentId = z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/, 'Use lowercase letters, numbers and dashes')
 const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'Must be an environment variable name (e.g. MINIO_BUCKET)')
@@ -43,7 +44,15 @@ const baseFields = {
     version: z.string().regex(/^\d+\.\d+\.\d+$/, 'Use semantic versions like 1.0.0'),
     status: z.enum(['enabled', 'disabled', 'maintenance']).default('enabled'),
     chat: chatSchema,
-    ui: z.object({ mode: z.enum(['fixed', 'ai']).default('fixed') }).strict().default({ mode: 'fixed' }),
+    // UI settings: fixed = design-system templates only; ai = AI picks from aiComponents; both = templates + AI
+    ui: z
+        .object({
+            mode: z.enum(['fixed', 'ai', 'both']).default('fixed'),
+            templates: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)).max(20).default([]),
+            aiComponents: z.array(z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/)).max(20).default([]),
+        })
+        .strict()
+        .default({ mode: 'fixed', templates: [], aiComponents: [] }),
     // showAgentSwitcher: on the agent's own page; showInSidebar: list the agent in the app's left menu (needs channels.link)
     layout: z
         .object({ showAgentSwitcher: z.boolean().default(false), showInSidebar: z.boolean().default(false) })
@@ -87,7 +96,7 @@ const scanSchema = z
         preset: z.string().regex(/^[\w.-]{1,64}$/).optional(),
     })
     .strict()
-    
+
 const internalAgentSchema = z
     .object({
         ...baseFields,
@@ -126,6 +135,19 @@ const externalAgentSchema = z
 export const AgentSettingsSchema = z
     .discriminatedUnion('type', [internalAgentSchema, externalAgentSchema])
     .superRefine((agent, ctx) => {
+        // UI templates must exist in the design-system template library; no duplicates
+        const { ui } = agent
+        for (const name of ui.templates) {
+            if (!AGENT_UI_TEMPLATE_NAMES.includes(name)) {
+                ctx.addIssue({ code: 'custom', path: ['ui', 'templates'], message: `Unknown UI template "${name}"` })
+            }
+        }
+        if (new Set(ui.templates).size !== ui.templates.length) {
+            ctx.addIssue({ code: 'custom', path: ['ui', 'templates'], message: 'Duplicate UI templates' })
+        }
+        if (ui.mode !== 'fixed' && ui.aiComponents.length === 0) {
+            ctx.addIssue({ code: 'custom', path: ['ui', 'aiComponents'], message: 'AI UI needs at least one aiComponent' })
+        }
         if (agent.chat.input === 'file' && agent.chat.accept.length === 0) {
             ctx.addIssue({ code: 'custom', path: ['chat', 'accept'], message: 'File input needs at least one allowed file type' })
         }

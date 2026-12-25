@@ -917,7 +917,18 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
     CheckBoxGroup: ({ props }) => <CheckBoxGroup {...(props as any)} />,
     CodeBlock: ({ props, children }) => <CodeBlock {...(props as any)}>{children}</CodeBlock>,
     DialogBlock: ({ props, children }) => <DialogBlock {...(props as any)}>{children}</DialogBlock>,
-    DownloadViewCard: ({ props }) => <DownloadViewCard {...(props as any)} />,
+    DownloadViewCard: ({ props, emit }) => {
+      const url = typeof props.url === "string" && props.url.startsWith("/api/files?") ? props.url : undefined;
+      return (
+        <DownloadViewCard
+          fileName={props.fileName}
+          fileType={props.fileType ?? undefined}
+          subtitle={props.subtitle ?? undefined}
+          url={url}
+          onView={() => emit("view")}
+        />
+      );
+    },
     DownloadViewCardBlock: ({ props }) => <DownloadViewCardBlock {...(props as any)} />,
     DrawerBlock: ({ props, children }) => <DrawerBlock {...(props as any)}>{children}</DrawerBlock>,
     FollowUpItem: ({ props }) => (
@@ -1450,6 +1461,10 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
       const href = (params?.href as string) || "#";
       toast.info(`Navigating to: ${href}`);
     },
+    runAction: async () => {},
+    openFile: async () => {},
+    sendMessage: async () => {},
+    newChat: async () => {},
   },
 });
 

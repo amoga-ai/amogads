@@ -27,6 +27,7 @@ interface PlaygroundRendererProps {
   loading?: boolean;
   /** Show the json-render devtools panel. Default: false. */
   devtools?: boolean;
+  handlers?: AgentActionHandlers;
 }
 
 const fallbackRenderer = (renderProps: { element: { type: string } }) => (
@@ -70,18 +71,16 @@ function normalizeSpec(spec: Spec): Spec {
   return changed ? ({ ...source, elements: normalizedElements } as Spec) : spec;
 }
 
-/**
- * Inner component that sits inside ValidationProvider so it can call
- * useValidation() and wire validateAll into the formSubmit action handler.
- *
- * ActionProvider stores `handlers` in useState, so it only reads the initial
- * value. We use a ref so the handlers object is stable (created once) but
- * formSubmit always reads the latest validateAll.
- */
-function ValidatedActions({ children }: { children: ReactNode }) {
+export type AgentActionHandlers = Record<string, (params: Record<string, unknown>) => void | Promise<void>>
+const AGENT_ACTIONS = ["runAction", "openFile", "sendMessage", "newChat"] as const
+
+function ValidatedActions({ children, extra }: { children: ReactNode; extra?: AgentActionHandlers }) {
   const { validateAll } = useValidation();
   const validateAllRef = useRef(validateAll);
   validateAllRef.current = validateAll;
+  // ActionProvider reads handlers once, so agent handlers go through a ref to stay current
+  const extraRef = useRef(extra);
+  extraRef.current = extra;
 
   const handlers = useMemo<
     Record<string, (params: Record<string, unknown>) => void>
@@ -103,8 +102,24 @@ function ValidatedActions({ children }: { children: ReactNode }) {
         const href = (params?.href as string) || "#";
         toast.info(`Navigating to: ${href}`);
       },
+      // Agent actions: run the host's handler if it gave one; errors never break the UI
+      ...Object.fromEntries(
+        AGENT_ACTIONS.map((name) => [
+          name,
+          (params: Record<string, unknown>) => {
+            const fn = extraRef.current?.[name];
+            if (!fn) return;
+            Promise.resolve()
+              .then(() => fn(params ?? {}))
+              .catch((err) => {
+                console.error(`[json-render] action ${name} failed`, err);
+                toast.error("Something went wrong. Please try again.");
+              });
+          },
+        ]),
+      ),
     }),
-    [], // stable — ref ensures latest validateAll is always used
+    [],
   );
 
   return <ActionProvider handlers={handlers}>{children}</ActionProvider>;
@@ -115,6 +130,7 @@ export function PlaygroundRenderer({
   data,
   loading,
   devtools,
+  handlers
 }: PlaygroundRendererProps): ReactNode {
   if (!spec) return null;
 
@@ -124,7 +140,7 @@ export function PlaygroundRenderer({
     <StateProvider initialState={data ?? normalizedSpec.state}>
       <VisibilityProvider>
         <ValidationProvider>
-          <ValidatedActions>
+          <ValidatedActions extra={handlers}>
             <Renderer
               spec={normalizedSpec}
               registry={registry}

@@ -21,10 +21,15 @@
         "presets": []
     },
     "ui": {
-        "mode": "fixed"
+        "mode": "fixed",
+        "templates": [
+            "file-card"
+        ],
+        "aiComponents": []
     },
     "layout": {
-        "showAgentSwitcher": false, "showInSidebar": true
+        "showAgentSwitcher": false,
+        "showInSidebar": true
     },
     "channels": {
         "web": true,

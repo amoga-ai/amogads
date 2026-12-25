@@ -146,24 +146,24 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         return part && !part.data.options?.length ? part.data.requestId : undefined
     }, [messages])
 
-    // The file this chat is about, once its card says "Ready to chat" (lets file agents take typed questions)
-    const chatDocument = useMemo(() => {
-        for (let i = messages.length - 1; i >= 0; i--) {
-            const cards = messages[i].parts.filter((p) => p.type in AGENT_CARDS)
-            if (!cards.length) continue
-            const data = (cards[cards.length - 1] as { data?: { stage?: string; source?: { key?: string } } }).data
-            return data?.stage === 'chat-ready' && data.source?.key ? { key: data.source.key } : null
-        }
-        return null
-    }, [messages])
-
-    // A card waiting for a button click can say what the input box should show meanwhile
+        // A card waiting for a button click can say what the input box should show meanwhile
     const inputHint = useMemo(() => {
         const last = messages[messages.length - 1]
         if (last?.role !== 'assistant') return null
         const cards = last.parts.filter((p) => p.type in AGENT_CARDS)
-        const data = (cards[cards.length - 1] as { data?: { inputHint?: unknown } } | undefined)?.data
-        return typeof data?.inputHint === 'string' ? data.inputHint : null
+        const hint = (cards[cards.length - 1] as { data?: { state?: { inputHint?: unknown } } } | undefined)?.data?.state?.inputHint
+        return typeof hint === 'string' && hint ? hint : null
+    }, [messages])
+
+    // The file this chat is about: only the latest card counts, and only once it says "Ready to chat"
+    const chatDocument = useMemo(() => {
+        for (let i = messages.length - 1; i >= 0; i--) {
+            const cards = messages[i].parts.filter((p) => p.type in AGENT_CARDS)
+            if (!cards.length) continue
+            const state = (cards[cards.length - 1] as { data?: { state?: { stage?: string; documentKey?: string } } }).data?.state
+            return state?.stage === 'chat-ready' && state.documentKey ? { key: state.documentKey } : null
+        }
+        return null
     }, [messages])
 
     // Welcome line first, then the conversation; a question counts as answered once a later user message exists.

@@ -383,7 +383,16 @@ export const playgroundCatalog = defineCatalog(schema, {
     CheckBoxGroup: { props: baseUiProps, description: "Checkbox group" },
     CodeBlock: { props: baseUiProps, slots: ["default"], description: "Code display block" },
     DialogBlock: { props: baseUiProps, slots: ["default"], description: "Dialog block" },
-    DownloadViewCard: { props: baseUiProps, description: "Download and view file card" },
+    DownloadViewCard: {
+      props: z.object({
+        fileName: z.string(),
+        fileType: z.string().nullable(),
+        subtitle: z.string().nullable(),
+        url: z.string().nullable(),
+      }),
+      events: ["view"],
+      description: "File row with View and Download. url is the download link; bind on.view to open the file.",
+    },
     DownloadViewCardBlock: { props: baseUiProps, description: "Download and view file card" },
     DrawerBlock: { props: baseUiProps, slots: ["default"], description: "Drawer block" },
     FollowUpItem: { props: baseUiProps, description: "Follow-up action item" },
@@ -666,6 +675,22 @@ export const playgroundCatalog = defineCatalog(schema, {
         href: z.string(),
       }),
       description: "Shows a toast with the link destination.",
+    },
+    runAction: {
+      params: z.object({ action: z.string() }),
+      description: "Tell the agent's waiting run which button was clicked (e.g. convert, chat, scan).",
+    },
+    openFile: {
+      params: z.object({ url: z.string(), name: z.string() }),
+      description: "Open a file in the side panel.",
+    },
+    sendMessage: {
+      params: z.object({ text: z.string() }),
+      description: "Send a message to the agent as if the user typed it.",
+    },
+    newChat: {
+      params: z.object({}),
+      description: "Start a new chat.",
     },
   },
 });

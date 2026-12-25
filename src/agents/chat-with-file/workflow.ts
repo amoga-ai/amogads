@@ -3,6 +3,7 @@ import type { UIMessageChunk } from 'ai'
 import { createHook, FatalError, getWorkflowMetadata, getWritable, sleep } from 'workflow'
 import { filesFor, MAX_CHAT_CHARS, type FileRef, type ChatWithFileData } from './lib/files'
 import { buildDocx, checkDocling, emit, saveDocumentText, saveDoclingJson, startDocling, verifyPdf, suggestQuestions } from './steps'
+import { CARD_TEMPLATE, fileCardState } from './lib/ui'
 
 export type ChatWithFileInput = { userId: string; file: { key: string; name: string } }
 export type ConvertEvent = { action: 'convert' | 'chat' | 'scan' }
@@ -15,9 +16,9 @@ const MAX_CONVERT_MS = 10 * 60_000 // give up after 10 minutes of real time
 const GENERIC_ERROR = 'Conversion failed. Please try again or check if the PDF is corrupted.'
 
 const card = (runId: string, data: ChatWithFileData): UIMessageChunk => ({
-    type: 'data-chat-with-file',
+    type: 'data-agent-ui',
     id: 'card',
-    data: { ...data, runId },
+    data: { template: CARD_TEMPLATE, state: fileCardState(runId, data) },
 })
 
 const say = (id: string, text: string): UIMessageChunk[] => [

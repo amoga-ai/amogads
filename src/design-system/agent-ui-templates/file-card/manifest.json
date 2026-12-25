@@ -1,0 +1,54 @@
+{
+    "name": "file-card",
+    "description": "File agent card: files with View/Download, action buttons, progress, info, suggested questions, error and Start new chat.",
+    "components": [
+        {
+            "name": "Card",
+            "path": "src/lib/render/registry.tsx"
+        },
+        {
+            "name": "Stack",
+            "path": "src/lib/render/registry.tsx"
+        },
+        {
+            "name": "Text",
+            "path": "src/lib/render/registry.tsx"
+        },
+        {
+            "name": "DownloadViewCard",
+            "path": "src/components/base-ui/download-view-card.tsx"
+        },
+        {
+            "name": "Button",
+            "path": "src/design-system/components/ui/button.tsx"
+        },
+        {
+            "name": "Progress",
+            "path": "src/design-system/components/ui/progress.tsx"
+        },
+        {
+            "name": "Alert",
+            "path": "src/design-system/components/ui/alert.tsx"
+        }
+    ],
+    "actions": [
+        "runAction",
+        "openFile",
+        "sendMessage",
+        "newChat"
+    ],
+    "state": {
+        "agentId": "Agent id, used by runAction",
+        "runId": "Workflow run id, used by runAction",
+        "stage": "uploaded | converting | done | scanned | chat-ready | error",
+        "files": "[{ name, subtitle, viewUrl, downloadUrl }] shown as file rows",
+        "actions": "[{ label, action, variant }] buttons; action is sent to the run",
+        "progress": "{ value 0-100, message } shown while converting",
+        "info": "Short line shown when set, e.g. Ready to chat · 4 pages",
+        "suggestions": "[{ text }] suggested questions; click sends the text",
+        "error": "Error message shown when stage is error",
+        "canRestart": "Show Start new chat",
+        "inputHint": "Text for the chat input while the card waits for a click (read by the chat)",
+        "documentKey": "Key of the file questions go to, set when chat-ready (read by the chat)"
+    }
+}
