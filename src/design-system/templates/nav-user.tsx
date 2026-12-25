@@ -7,7 +7,7 @@ import {
 import useDialogState from '@/hooks/use-dialog-state'
 import { useAuthStore } from '../../stores/auth-store'
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar'
-import { ConfigDrawer } from '@/components/config-drawer'
+import { ConfigDrawer } from '../components/business/config-drawer'
 import {
   DropdownMenu,
   DropdownMenuContent,
