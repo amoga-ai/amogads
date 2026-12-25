@@ -3121,7 +3121,7 @@ export default function QuestionnairePage() {
     category: 'Questions UI',
     badge: 'Basic Usage',
     description: 'A complete three-step questionnaire with required, multiple-selection, freeform, and skippable answers.',
-    filePath: 'src/components/ui/questionnaire/basic.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/basic.tsx',
     states: [{ label: 'Basic Usage', description: 'Build direction, progress update, and start timing questions.' }],
     renderPreview: () => <QuestionnaireBasic />,
     usageCode: () => `import { QuestionnaireBasic } from '@/design-system/components/builders/questionnaire'
@@ -3136,7 +3136,7 @@ export default function QuestionnaireBasicPage() {
     category: 'Questions UI',
     badge: 'Multiple Selection',
     description: 'Select multiple context sources that may affect the implementation.',
-    filePath: 'src/components/ui/questionnaire/multiple-selection.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/multiple-selection.tsx',
     states: [{ label: 'Multiple Selection', description: 'Checkbox choices with a Share context action.' }],
     renderPreview: () => <QuestionnaireMultipleSelection />,
     usageCode: () => `import { QuestionnaireMultipleSelection } from '@/design-system/components/builders/questionnaire'
@@ -3151,7 +3151,7 @@ export default function MultipleSelectionPage() {
     category: 'Questions UI',
     badge: 'Freeform Answer',
     description: 'Fixed choices combined with a custom freeform answer input.',
-    filePath: 'src/components/ui/questionnaire/freeform-answer.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/freeform-answer.tsx',
     states: [{ label: 'Freeform Answer', description: 'Choices plus a Describe another approach input.' }],
     renderPreview: () => <QuestionnaireFreeformAnswer />,
     usageCode: () => `import { QuestionnaireFreeformAnswer } from '@/design-system/components/builders/questionnaire'
@@ -3166,7 +3166,7 @@ export default function FreeformAnswerPage() {
     category: 'Questions UI',
     badge: 'Explicit Skip',
     description: 'Optional questionnaire step that can be intentionally skipped.',
-    filePath: 'src/components/ui/questionnaire/explicit-skip.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/explicit-skip.tsx',
     states: [{ label: 'Explicit Skip', description: 'Three-step flow with an optional constraints step.' }],
     renderPreview: () => <QuestionnaireExplicitSkip />,
     usageCode: () => `import { QuestionnaireExplicitSkip } from '@/design-system/components/builders/questionnaire'
@@ -3181,7 +3181,7 @@ export default function ExplicitSkipPage() {
     category: 'Questions UI',
     badge: 'Answer Shortcuts',
     description: 'Keyboard letter shortcuts for selecting questionnaire answers.',
-    filePath: 'src/components/ui/questionnaire/answer-shortcuts.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/answer-shortcuts.tsx',
     states: [{ label: 'Answer Shortcuts', description: 'Use A or B to select an answer.' }],
     renderPreview: () => <QuestionnaireAnswerShortcuts />,
     usageCode: () => `import { QuestionnaireAnswerShortcuts } from '@/design-system/components/builders/questionnaire'
@@ -3196,7 +3196,7 @@ export default function AnswerShortcutsPage() {
     category: 'Questions UI',
     badge: 'Controlled Navigation',
     description: 'Host-controlled active question state with Previous, Next, and Submit actions.',
-    filePath: 'src/components/ui/questionnaire/controlled-navigation.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/controlled-navigation.tsx',
     states: [{ label: 'Controlled Navigation', description: 'The host owns the active questionnaire item.' }],
     renderPreview: () => <QuestionnaireControlledNavigation />,
     usageCode: () => `import { QuestionnaireControlledNavigation } from '@/design-system/components/builders/questionnaire'
@@ -3211,7 +3211,7 @@ export default function ControlledNavigationPage() {
     category: 'Questions UI',
     badge: 'Custom Validation',
     description: 'External validation returns the user to the invalid questionnaire item and displays a custom error.',
-    filePath: 'src/components/ui/questionnaire/custom-validation.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/custom-validation.tsx',
     states: [{ label: 'Custom Validation', description: 'Complete answers require a public audience.' }],
     renderPreview: () => <QuestionnaireCustomValidation />,
     usageCode: () => `import { QuestionnaireCustomValidation } from '@/design-system/components/builders/questionnaire'
@@ -3226,7 +3226,7 @@ export default function CustomValidationPage() {
     category: 'Questions UI',
     badge: 'Resume',
     description: 'Restores a saved active question and default answers with a reset action.',
-    filePath: 'src/components/ui/questionnaire/resume.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/resume.tsx',
     states: [{ label: 'Resumed Draft', description: 'Saved choices, note, active step, and reset action.' }],
     renderPreview: () => <QuestionnaireResume />,
     usageCode: () => `import { QuestionnaireResume } from '@/design-system/components/builders/questionnaire'
@@ -3241,7 +3241,7 @@ export default function ResumePage() {
     category: 'Questions UI',
     badge: 'Conditional Items',
     description: 'Disables a cloud-only question until the earlier runtime answer requires it.',
-    filePath: 'src/components/ui/questionnaire/conditional-items.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/conditional-items.tsx',
     states: [{ label: 'Conditional Items', description: 'Cloud workspace adds an environment question to the flow.' }],
     renderPreview: () => <QuestionnaireConditionalItems />,
     usageCode: () => `import { QuestionnaireConditionalItems } from '@/design-system/components/builders/questionnaire'
@@ -3256,7 +3256,7 @@ export default function ConditionalItemsPage() {
     category: 'Questions UI',
     badge: 'Navigation State',
     description: 'Uses the active item status to disable Next until the current question is answered.',
-    filePath: 'src/components/ui/questionnaire/navigation-state.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/navigation-state.tsx',
     states: [{ label: 'Navigation State', description: 'Next stays disabled while the active question is unanswered.' }],
     renderPreview: () => <QuestionnaireNavigationState />,
     usageCode: () => `import { QuestionnaireNavigationState } from '@/design-system/components/builders/questionnaire'
@@ -3271,7 +3271,7 @@ export default function NavigationStatePage() {
     category: 'Questions UI',
     badge: 'Custom Progress',
     description: 'Uses the Progress render state to display a custom checkpoint indicator.',
-    filePath: 'src/components/ui/questionnaire/custom-progress.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/custom-progress.tsx',
     states: [{ label: 'Custom Progress', description: 'Four-step workflow with a Checkpoint X of Y indicator.' }],
     renderPreview: () => <QuestionnaireCustomProgress />,
     usageCode: () => `import { QuestionnaireCustomProgress } from '@/design-system/components/builders/questionnaire'
@@ -3286,7 +3286,7 @@ export default function CustomProgressPage() {
     category: 'Questions UI',
     badge: 'Animated Items',
     description: 'Animates the active question while keeping progress and navigation stationary.',
-    filePath: 'src/components/ui/questionnaire/animated-items.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/animated-items.tsx',
     states: [{ label: 'Animated Items', description: 'The active question fades and slides in when navigation changes.' }],
     renderPreview: () => <QuestionnaireAnimatedItems />,
     usageCode: () => `import { QuestionnaireAnimatedItems } from '@/design-system/components/builders/questionnaire'
@@ -3301,7 +3301,7 @@ export default function AnimatedItemsPage() {
     category: 'Questions UI',
     badge: 'Card',
     description: 'Composes Questionnaire with Card sections while preserving semantic titles and descriptions.',
-    filePath: 'src/components/ui/questionnaire/card.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/card.tsx',
     states: [{ label: 'Card Composition', description: 'Card header, content, action, and footer slots around the questionnaire.' }],
     renderPreview: () => <QuestionnaireCard />,
     usageCode: () => `import { QuestionnaireCard } from '@/design-system/components/builders/questionnaire'
@@ -3316,7 +3316,7 @@ export default function QuestionnaireCardPage() {
     category: 'Questions UI',
     badge: 'Dialog',
     description: 'Composes Questionnaire inside a Dialog while keeping cancellation separate from Skip and navigation.',
-    filePath: 'src/components/ui/questionnaire/dialog.tsx',
+    filePath: 'src/design-system/components/builders/questionnaire/dialog.tsx',
     states: [{ label: 'Dialog Composition', description: 'Open a clarification flow inside a dismissible dialog.' }],
     renderPreview: () => <QuestionnaireDialog />,
     usageCode: () => `import { QuestionnaireDialog } from '@/design-system/components/builders/questionnaire'
@@ -3507,7 +3507,7 @@ export default function QuestionnaireDialogPage() {
     category: 'Rich Editor',
     badge: 'Editor',
     description: 'Feature-rich WYSIWYG rich text editor with toolbar for formatting, headings, lists, code blocks, and full post reader preview.',
-    filePath: 'src/components/ui/minimal-tiptap/minimal-tiptap.tsx',
+    filePath: 'src/design-system/components/builders/minimal-tiptap/minimal-tiptap.tsx',
     states: [
       { label: 'Rich Text Editor', description: 'Interactive Minimal Tiptap WYSIWYG editor' },
     ],
