@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react'
 import type { FileArtifact } from '@/features/ai-chat/types'
 import { AgentUiCard } from '@/lib/render/agent-ui-card'
+import { AiUiCard } from '@/lib/render/ai-ui-card'
 
 // The props every agent card gets
 export type AgentCardProps<T = unknown> = {
@@ -16,4 +17,5 @@ const card = <T,>(component: ComponentType<AgentCardProps<T>>) => component as C
 
 export const AGENT_CARDS: Readonly<Record<string, ComponentType<AgentCardProps<unknown>>>> = {
     'data-agent-ui': card(AgentUiCard),
+    'data-ai-ui': card(AiUiCard),
 }

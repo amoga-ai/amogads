@@ -37,11 +37,21 @@
         "presets": []
     },
     "ui": {
-        "mode": "fixed",
+        "mode": "both",
         "templates": [
             "file-card"
         ],
-        "aiComponents": []
+        "aiComponents": [
+            "Card",
+            "Stack",
+            "Heading",
+            "Text",
+            "Table",
+            "Metric",
+            "BarChart",
+            "LineChart",
+            "PieChart"
+        ]
     },
     "layout": {
         "showAgentSwitcher": false,

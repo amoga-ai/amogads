@@ -5,6 +5,7 @@ import { getWritable } from 'workflow'
 import settings from './agent.json'
 import { openRouterModel, readAgentPrompt } from '../runtime/ai'
 import { readDocumentText } from './steps'
+import { readUiScope, uiTools } from '../runtime/ui'
 
 const AGENT_ID = settings.id
 
@@ -18,18 +19,23 @@ export type AskInput = { messages: UIMessage[]; textKey: string; fileName: strin
 
 export async function askFile({ messages, textKey, fileName }: AskInput) {
     'use workflow'
-    const [prompt, text] = await Promise.all([readAgentPrompt(AGENT_ID), readDocumentText(textKey)])
+        // Prompt, document text and the agent's AI UI scope (ui.aiComponents in agent.json)
+    const [prompt, text, ui] = await Promise.all([readAgentPrompt(AGENT_ID), readDocumentText(textKey), readUiScope(AGENT_ID)])
     const safeName = fileName.replace(/["<>]/g, '')
 
     const agent = new WorkflowAgent({
         model: createModel,
-        instructions: `${prompt}\n\n<document name="${safeName}">\n${text}\n</document>`,
+        instructions: [prompt, ui.instructions, `<document name="${safeName}">\n${text}\n</document>`].filter(Boolean).join('\n\n'),
+        // render_ui only when AI UI is on for this agent
+        tools: ui.enabled ? uiTools(AGENT_ID) : {},
         includeMessagesInToolExecution: false,
     })
+    // With AI UI: room for the tool call, one fix if the spec is rejected, and the short text answer
+    const maxSteps = ui.enabled ? Math.max(settings.ai.maxSteps ?? 1, 3) : (settings.ai.maxSteps ?? 1)
     await agent.stream({
         messages: await convertToModelMessages(messages),
         writable: getWritable<ModelCallStreamPart>(),
-        stopWhen: isStepCount(settings.ai.maxSteps ?? 1),
+        stopWhen: isStepCount(maxSteps),
     })
     return { ok: true }
 }

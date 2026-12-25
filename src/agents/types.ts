@@ -1,6 +1,7 @@
 // Agent settings (agent.json): the shape, validation rules and TypeScript type used across the app.
 import { z } from 'zod'
 import { AGENT_UI_TEMPLATE_NAMES } from '@/design-system/agent-ui-templates'
+import { AI_COMPONENT_NAMES } from '@/lib/render/ai-catalog'
 
 const agentId = z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/, 'Use lowercase letters, numbers and dashes')
 const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'Must be an environment variable name (e.g. MINIO_BUCKET)')
@@ -142,6 +143,11 @@ export const AgentSettingsSchema = z
                 ctx.addIssue({ code: 'custom', path: ['ui', 'templates'], message: `Unknown UI template "${name}"` })
             }
         }
+        for (const name of ui.aiComponents) {
+            if (!(AI_COMPONENT_NAMES as readonly string[]).includes(name)) {
+                ctx.addIssue({ code: 'custom', path: ['ui', 'aiComponents'], message: `"${name}" is not an AI component` })
+            }
+        }
         if (new Set(ui.templates).size !== ui.templates.length) {
             ctx.addIssue({ code: 'custom', path: ['ui', 'templates'], message: 'Duplicate UI templates' })
         }
@@ -154,6 +160,9 @@ export const AgentSettingsSchema = z
         // AI and MCP settings of internal agents
         if (agent.type === 'internal') {
             const { ai, mcp, env } = agent
+            if (agent.ui.mode !== 'fixed' && ai.mode !== 'model') {
+                ctx.addIssue({ code: 'custom', path: ['ui', 'mode'], message: 'AI UI needs an AI agent (ai.mode "model")' })
+            }
             if (ai.mode === 'model') {
                 if (!ai.provider) ctx.addIssue({ code: 'custom', path: ['ai', 'provider'], message: 'AI agents need a provider' })
                 if (!ai.prompt) ctx.addIssue({ code: 'custom', path: ['ai', 'prompt'], message: 'AI agents need a prompt file' })

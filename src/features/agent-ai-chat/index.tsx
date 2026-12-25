@@ -50,6 +50,13 @@ function formatMb(bytes: number) {
     return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`
 }
 
+// A spec-shaped object: { root: string, elements: object }
+function isSpec(value: unknown): value is { root: string; elements: Record<string, unknown> } {
+    if (!value || typeof value !== 'object') return false
+    const v = value as { root?: unknown; elements?: unknown }
+    return typeof v.root === 'string' && !!v.elements && typeof v.elements === 'object'
+}
+
 // Turns a useChat message into the Message shape MessageList shows, with the agent's question, tool results and PDF card.
 function toMessage(m: UIMessage, answered: boolean): Message {
     const content = m.parts
@@ -61,6 +68,13 @@ function toMessage(m: UIMessage, answered: boolean): Message {
     const cards = m.parts
         .filter((p) => p.type in AGENT_CARDS)
         .map((p) => ({ type: p.type, data: (p as { data: unknown }).data }))
+    // Visual answers from our render_ui tool (validated on the server) become UI cards; other render_ui outputs stay hidden
+    const aiUiCards = m.parts
+        .filter((p) => p.type === 'tool-render_ui' || (p.type === 'dynamic-tool' && (p as { toolName?: string }).toolName === 'render_ui'))
+        .map((p) => p as { state: string; output?: { ok?: unknown; spec?: unknown } })
+        .filter((p) => p.state === 'output-available' && p.output?.ok === true && isSpec(p.output.spec))
+        .map((p) => ({ type: 'data-ai-ui', data: { spec: p.output!.spec } }))
+    const allCards = [...cards, ...aiUiCards]
     const toolParts = m.parts
         .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
         .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
@@ -91,7 +105,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         content,
         approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
         tools: tools.length ? tools : undefined,
-        cards: cards.length ? cards : undefined,
+        cards: allCards.length ? allCards : undefined,
     }
 }
 
