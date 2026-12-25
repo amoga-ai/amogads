@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { AgentSettingsSchema, type AgentSettings } from './types'
 import pdfToDoc from './pdf-to-doc/agent.json'
 import commerceAnalyst from './commerce-analyst/agent.json'
+import chatWithFile from './chat-with-file/agent.json'
 
 // Each agent's agent.json is listed here (one line per agent)
-const SOURCES: unknown[] = [pdfToDoc, commerceAnalyst]
+const SOURCES: unknown[] = [pdfToDoc, commerceAnalyst, chatWithFile]
 
 // Agent pages live at /<id>, so an id must never match a top-level app path.
 // Keep in sync with app/, app/(auth) and app/(dashboard) when pages are added.

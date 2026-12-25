@@ -94,3 +94,8 @@ export function skillTools(agentId: string, skills: SkillSummary[]): ToolSet {
         }),
     }
 }
+
+// A skill's instructions for code that uses a skill directly (e.g. inside one workflow step), outside the load_skill tool
+export async function getSkillInstructions(agentId: string, name: string): Promise<string> {
+  return (await readSkill(agentId, name)).body
+}

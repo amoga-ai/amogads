@@ -1,6 +1,7 @@
-import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
-
 export type FileArtifact = { url: string; name: string }
+
+// One agent card in a message (the data part's type, e.g. "data-pdf-to-doc", and its data)
+export type AgentCardPart = { type: string; data: unknown }
 
 export type AgentApproval = {
   requestId: string
@@ -30,7 +31,7 @@ export type Message = {
   images?: string[]
   approval?: AgentApproval
   tools?: AgentToolResult[]
-  pdfToDoc?: PdfToDocData
+  cards?: AgentCardPart[]
 }
 
 export interface SpeechRecognitionEvent {

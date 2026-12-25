@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { Bot, User, Sparkles } from 'lucide-react'
 import { Message, AgentToolResult, FileArtifact } from '../types'
 import { WebSearchUI } from './WebSearchUI'
-import { PdfToDocCard } from '@/agents/pdf-to-doc/ui/PdfToDocCard'
+import { AGENT_CARDS } from '@/agents/cards'
 import { Button } from '@/design-system/components/ui/button'
 import { PlaygroundRenderer } from '@/lib/render/renderer'
 import { toolResultSpec } from '../json-render/tool-result-spec'
@@ -18,6 +18,7 @@ interface ChatMessageProps {
   onOpenArtifact?: (tool: AgentToolResult) => void
   onOpenFile?: (file: FileArtifact) => void
   onNewChat?: () => void
+  onSend?: (text: string) => void
 }
 
 export function ChatMessage({
@@ -29,6 +30,7 @@ export function ChatMessage({
   onOpenArtifact,
   onOpenFile,
   onNewChat,
+  onSend
 }: ChatMessageProps) {
   const isUser = message.role === 'user'
 
@@ -144,10 +146,11 @@ export function ChatMessage({
           )}
         </div>
 
-        {/* PDF to Doc agent: file card with Convert, progress and the converted file */}
-        {!isUser && message.pdfToDoc && onOpenFile && (
-          <PdfToDocCard data={message.pdfToDoc} onOpenFile={onOpenFile} onNewChat={onNewChat} />
-        )}
+        {!isUser && onOpenFile && message.cards?.map((part, i) => {
+          // Each agent card comes from the card list; unknown types are skipped
+          const Card = AGENT_CARDS[part.type]
+          return Card ? <Card key={`${part.type}-${i}`} data={part.data} onOpenFile={onOpenFile} onNewChat={onNewChat} onSend={onSend} /> : null
+        })}
 
         {/* Resources attached to assistant message */}
         {!isUser && Boolean(message.sources?.length || message.images?.length) && (

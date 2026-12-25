@@ -68,6 +68,7 @@ export function MessageList({
           onOpenArtifact={onOpenArtifact}
           onOpenFile={onOpenFile}
           onNewChat={onNewChat}
+          onSend={(text) => onSelectPrompt(text, 'chat')}
           showPreviewBtn={index === showPreviewBtnIndex}
         />
       ))}

@@ -9,7 +9,7 @@ import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
-import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
+import { AGENT_CARDS } from '@/agents/cards'
 import type { ChatAgent } from '@/agents/chat-agents'
 import { AGENT_CHANNEL_HEADER } from '@/agents/types'
 import { MessageInput } from '@/features/ai-chat/components/MessageInput'
@@ -57,7 +57,10 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         .map((p) => (p as { text: string }).text)
         .join('\n\n')
     const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
-    const pdfPart = m.parts.find((p) => p.type === 'data-pdf-to-doc') as { data: PdfToDocData } | undefined
+    // Agent cards (e.g. the PDF to Doc card); the workflow updates each card part as its flow moves on
+    const cards = m.parts
+        .filter((p) => p.type in AGENT_CARDS)
+        .map((p) => ({ type: p.type, data: (p as { data: unknown }).data }))
     const toolParts = m.parts
         .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
         .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
@@ -88,7 +91,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         content,
         approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
         tools: tools.length ? tools : undefined,
-        pdfToDoc: pdfPart?.data,
+        cards: cards.length ? cards : undefined,
     }
 }
 
@@ -143,6 +146,18 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         return part && !part.data.options?.length ? part.data.requestId : undefined
     }, [messages])
 
+    // The file this chat is about, once its card says "Ready to chat" (lets file agents take typed questions)
+    const chatDocument = useMemo(() => {
+        for (let i = messages.length - 1; i >= 0; i--) {
+            for (const p of messages[i].parts) {
+                if (!(p.type in AGENT_CARDS)) continue
+                const data = (p as { data?: { stage?: string; source?: { key?: string } } }).data
+                if (data?.stage === 'chat-ready' && data.source?.key) return { key: data.source.key }
+            }
+        }
+        return null
+    }, [messages])
+
     // Welcome line first, then the conversation; a question counts as answered once a later user message exists.
     const shownMessages = useMemo<Message[]>(() => {
         const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
@@ -179,16 +194,20 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     // Sends the typed text; if the agent asked a typed question, it goes as the answer. File agents only take files.
     const send = useCallback(
         (text?: string) => {
-            if (takesFile) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
+            if (takesFile && !chatDocument) return void toast.info(agent.placeholder ?? 'Attach a file with the paperclip to start.')
             const toSend = (text ?? input).trim()
             if (!toSend || busy) return
             sendMessage(
                 { text: toSend },
-                pendingTextQuestion ? { body: { approval: { requestId: pendingTextQuestion, text: toSend } } } : undefined
+                chatDocument
+                    ? { body: { document: chatDocument } }
+                    : pendingTextQuestion
+                        ? { body: { approval: { requestId: pendingTextQuestion, text: toSend } } }
+                        : undefined
             )
             setInput('')
         },
-        [takesFile, agent, input, busy, sendMessage, pendingTextQuestion]
+        [takesFile, chatDocument, agent, input, busy, sendMessage, pendingTextQuestion]
     )
 
     // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
@@ -435,9 +454,11 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                                         ? takesFile
                                             ? 'Working on your file…'
                                             : 'Thinking...'
-                                        : pendingTextQuestion
-                                            ? 'Type your answer...'
-                                            : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
+                                        : chatDocument
+                                            ? 'Ask a question about the file…'
+                                            : pendingTextQuestion
+                                                ? 'Type your answer...'
+                                                : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
                                 }
                             />
                         </div>

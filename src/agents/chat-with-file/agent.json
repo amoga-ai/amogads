@@ -1,0 +1,58 @@
+{
+    "id": "chat-with-file",
+    "name": "Chat with File",
+    "description": "Upload a PDF and ask questions about it. Answers come only from the document.",
+    "version": "0.1.0",
+    "status": "enabled",
+    "type": "internal",
+    "internal": {
+        "workflow": "chat-with-file"
+    },
+    "ai": {
+        "mode": "model",
+        "provider": "openrouter",
+        "modelEnv": "CHAT_WITH_FILE_MODEL",
+        "defaultModel": "qwen/qwen3.6-flash",
+        "prompt": "prompts/system.md",
+        "parallelToolCalls": false,
+        "maxSteps": 1
+    },
+    "skills": ["suggest-questions"],
+    "chat": {
+        "welcome": "Hi! Upload a PDF (up to 20 MB) and you can chat with it.",
+        "placeholder": "Attach a PDF with the paperclip to start",
+        "input": "file",
+        "accept": [
+            ".pdf"
+        ],
+        "presets": []
+    },
+    "ui": {
+        "mode": "fixed"
+    },
+    "layout": {
+        "showAgentSwitcher": false,
+        "showInSidebar": true
+    },
+    "channels": {
+        "web": true,
+        "link": true,
+        "api": false,
+        "slack": false,
+        "telegram": false
+    },
+    "limits": {
+        "maxRunMinutes": 10,
+        "waitForUserHours": 24,
+        "maxFileMb": 20
+    },
+    "env": [
+        "OPENROUTER_API_KEY",
+        "MINIO_ENDPOINT",
+        "MINIO_ACCESS_KEY",
+        "MINIO_SECRET_KEY",
+        "MINIO_BUCKET",
+        "DOCLING_API_URL",
+        "DOCLING_API_KEY"
+    ]
+}

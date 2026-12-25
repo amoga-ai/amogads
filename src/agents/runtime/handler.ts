@@ -5,6 +5,7 @@ import { getUserId, jsonError } from '@/server/files.handler'
 import { pdfToDocServer } from '../pdf-to-doc/server'
 import { getWorld } from 'workflow/runtime'
 import { commerceAnalystServer } from '../commerce-analyst/server'
+import { chatWithFileServer } from '../chat-with-file/server'
 
 export type Channel = 'web' | 'link' | 'api' | 'slack' | 'telegram'
 
@@ -29,6 +30,7 @@ export interface InternalAgentServer {
 const SERVERS: Readonly<Record<string, InternalAgentServer>> = {
     'pdf-to-doc': pdfToDocServer,
     'commerce-analyst': commerceAnalystServer,
+    'chat-with-file': chatWithFileServer,
 }
 
 const RUN_ID = /^[\w-]{8,100}$/

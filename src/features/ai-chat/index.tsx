@@ -8,7 +8,7 @@ import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
 import { AppHeader } from '@/components/layout/app-header'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
-import type { PdfToDocData } from '@/agents/pdf-to-doc/lib/files'
+import { AGENT_CARDS } from '@/agents/cards'
 import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
@@ -48,8 +48,10 @@ function toMessage(m: UIMessage, answered: boolean): Message {
     .map((p) => (p as { text: string }).text)
     .join('\n\n')
   const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
-  // The PDF to Doc card; the workflow updates this one part as the flow moves on
-  const pdfPart = m.parts.find((p) => p.type === 'data-pdf-to-doc') as { data: PdfToDocData } | undefined
+  // Agent cards (e.g. the PDF to Doc card); the workflow updates each card part as its flow moves on
+  const cards = m.parts
+    .filter((p) => p.type in AGENT_CARDS)
+    .map((p) => ({ type: p.type, data: (p as { data: unknown }).data }))
   const toolParts = m.parts
     .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
     .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
@@ -81,7 +83,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
     content,
     approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
     tools: tools.length ? tools : undefined,
-    pdfToDoc: pdfPart?.data,
+    cards: cards.length ? cards : undefined,
   }
 }
 
