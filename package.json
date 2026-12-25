@@ -250,7 +250,6 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
-    "@base-ui/react": "^1.6.0",
     "@capgo/cli": "^8.31.1",
     "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.4.0",
