@@ -182,7 +182,7 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
           ? "max-w-xs sm:min-w-[280px]"
           : props.maxWidth === "md"
             ? "max-w-sm sm:min-w-[320px]"
-          : props.maxWidth === "lg"
+            : props.maxWidth === "lg"
               ? "max-w-lg sm:min-w-[440px]"
               : "w-full";
       const centeredClass = props.centered ? "mx-auto" : "";
@@ -281,29 +281,30 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
       </form>
     ),
 
+    // Grid: columns adapt to the space it has (container query), so cards sit 2 per row in a narrow chat or on a phone and up to N on wide screens
     Grid: ({ props, children }) => {
-      const childCount = Array.isArray(children)
-        ? children.length
-        : children
-          ? 1
-          : 0;
-      const n = Math.min(props.columns ?? 1, childCount || 1);
+      const childCount = Array.isArray(children) ? children.length : children ? 1 : 0;
+      // A repeat arrives as one child, so only cap the columns when the children are listed one by one
+      const n = Math.max(1, childCount > 1 ? Math.min(props.columns ?? 1, childCount) : (props.columns ?? 1));
       const cols =
         n >= 6
-          ? "grid-cols-6"
+          ? "grid-cols-2 @lg:grid-cols-4 @3xl:grid-cols-6"
           : n >= 5
-            ? "grid-cols-5"
+            ? "grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-5"
             : n >= 4
-              ? "grid-cols-4"
+              ? "grid-cols-2 @3xl:grid-cols-4"
               : n >= 3
-                ? "grid-cols-3"
+                ? "grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3"
                 : n >= 2
-                  ? "grid-cols-2"
+                  ? "grid-cols-1 @xs:grid-cols-2"
                   : "grid-cols-1";
-      const gridGap =
-        props.gap === "lg" ? "gap-4" : props.gap === "sm" ? "gap-2" : "gap-3";
+      const gridGap = props.gap === "lg" ? "gap-4" : props.gap === "sm" ? "gap-2" : "gap-3";
 
-      return <div className={`grid w-full ${cols} ${gridGap}`}>{children}</div>;
+      return (
+        <div className="@container w-full">
+          <div className={`grid w-full ${cols} ${gridGap}`}>{children}</div>
+        </div>
+      );
     },
 
     Separator: ({ props }) => (
@@ -1365,13 +1366,11 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
           {buttons.map((btn, i) => (
             <button
               key={btn.value}
-              className={`px-3 py-1.5 text-sm transition-colors ${
-                value === btn.value
+              className={`px-3 py-1.5 text-sm transition-colors ${value === btn.value
                   ? "bg-primary text-primary-foreground"
                   : "bg-background hover:bg-muted"
-              } ${i > 0 ? "border-l border-border" : ""} ${
-                i === 0 ? "rounded-l-md" : ""
-              } ${i === buttons.length - 1 ? "rounded-r-md" : ""}`}
+                } ${i > 0 ? "border-l border-border" : ""} ${i === 0 ? "rounded-l-md" : ""
+                } ${i === buttons.length - 1 ? "rounded-r-md" : ""}`}
               onClick={() => {
                 setValue(btn.value);
                 emit("change");
@@ -1442,9 +1441,9 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
 
   actions: {
     // Built-in state actions — handled by ActionProvider, stubs needed for types
-    setState: async () => {},
-    pushState: async () => {},
-    removeState: async () => {},
+    setState: async () => { },
+    pushState: async () => { },
+    removeState: async () => { },
 
     // Demo actions — show toasts
     buttonClick: async (params) => {
@@ -1461,10 +1460,10 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
       const href = (params?.href as string) || "#";
       toast.info(`Navigating to: ${href}`);
     },
-    runAction: async () => {},
-    openFile: async () => {},
-    sendMessage: async () => {},
-    newChat: async () => {},
+    runAction: async () => { },
+    openFile: async () => { },
+    sendMessage: async () => { },
+    newChat: async () => { },
   },
 });
 

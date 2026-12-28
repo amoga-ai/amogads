@@ -8,18 +8,23 @@
     },
     "grid": {
       "type": "Grid",
-      "props": { "columns": 2, "gap": "md" },
+      "props": { "columns": 4, "gap": "md" },
       "repeat": { "statePath": "/cards" },
       "children": ["item"]
     },
     "item": {
       "type": "Card",
-      "props": { "title": { "$item": "label" }, "description": { "$item": "note" }, "maxWidth": "full", "centered": null },
-      "children": ["value"]
+      "props": { "title": null, "description": null, "maxWidth": "full", "centered": null },
+      "children": ["metric", "note"]
     },
-    "value": {
-      "type": "Heading",
-      "props": { "text": { "$item": "value" }, "level": "h2" },
+    "metric": {
+      "type": "Metric",
+      "props": { "label": { "$item": "label" }, "value": { "$item": "value" }, "change": null, "changeType": "neutral", "prefix": null, "suffix": null },
+      "children": []
+    },
+    "note": {
+      "type": "Text",
+      "props": { "text": { "$item": "note" }, "variant": "caption" },
       "children": []
     }
   },

@@ -11,9 +11,10 @@
             "path": "src/lib/render/registry.tsx"
         },
         {
-            "name": "Heading",
+            "name": "Metric",
             "path": "src/lib/render/registry.tsx"
-        }
+        },
+        { "name": "Text", "path": "src/lib/render/registry.tsx" }
     ],
     "actions": [],
     "state": {
