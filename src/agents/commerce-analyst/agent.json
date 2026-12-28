@@ -27,7 +27,9 @@
                 "get_orders_report",
                 "list_orders",
                 "get_products_report",
+                "list_products",
                 "get_customers_report",
+                "list_customers",
                 "get_coupons_report"
             ],
             "timeoutMs": 30000
