@@ -56,3 +56,51 @@ export function uiTools(agentId: string) {
         }),
     }
 }
+
+// Follow-up suggestions for this agent (chat.suggestions in agent.json); 0 when off
+function suggestionCount(agentId: string): number {
+    const agent = getAgent(agentId)
+    if (!agent || agent.type !== 'internal' || agent.ai.mode !== 'model') return 0
+    return agent.chat.suggestions.enabled ? agent.chat.suggestions.count : 0
+}
+
+// Step: whether suggestion buttons are on for this agent, and the short instructions for them
+export async function readSuggestScope(agentId: string) {
+    'use step'
+    const count = suggestionCount(agentId)
+    return {
+        enabled: count > 0,
+        instructions: count
+            ? `Follow-ups: write your full answer first, then call suggest_followups as your very last action, with ${count} short questions (under 80 characters each) the user is likely to ask next and that you can answer with your tools. Write them the way the user would type them. Never write anything after calling it, and do not mention the questions in your text. Skip it if you could not answer the question.`
+            : '',
+    }
+}
+
+// Step: cleans the model's suggestions on the server (one line each, no duplicates, at most the agent's count)
+export async function checkSuggestions(agentId: string, questions: string[]) {
+    'use step'
+    const count = suggestionCount(agentId)
+    if (!count) return { ok: false as const, error: 'Suggestions are not enabled for this agent.' }
+    const seen = new Set<string>()
+    const clean: string[] = []
+    for (const raw of questions) {
+        const text = raw.replace(/\s+/g, ' ').trim().slice(0, 120)
+        const key = text.toLowerCase()
+        if (text.length < 3 || seen.has(key)) continue
+        seen.add(key)
+        clean.push(text)
+        if (clean.length === count) break
+    }
+    return clean.length ? { ok: true as const, questions: clean } : { ok: false as const, error: 'No usable suggestions.' }
+}
+
+// The suggest_followups tool (add it only when readSuggestScope says suggestions are on)
+export function suggestTools(agentId: string) {
+    return {
+        suggest_followups: tool({
+            description: 'Offer the user a few short follow-up questions, shown as buttons under your answer. Call once, right before your final text.',
+            inputSchema: z.object({ questions: z.array(z.string().min(1).max(200)).min(1).max(5) }),
+            execute: async ({ questions }) => checkSuggestions(agentId, questions),
+        }),
+    }
+}

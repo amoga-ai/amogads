@@ -26,6 +26,11 @@ const chatSchema = z
             .array(z.object({ label: z.string().min(1).max(40), message: z.string().min(1).max(500) }).strict())
             .max(6)
             .default([]),
+        // Follow-up suggestion buttons under the latest answer (internal AI agents only): on/off and how many
+        suggestions: z
+            .object({ enabled: z.boolean().default(false), count: z.number().int().min(1).max(5).default(3) })
+            .strict()
+            .default({ enabled: false, count: 3 }),
     })
     .strict()
 
@@ -157,6 +162,12 @@ export const AgentSettingsSchema = z
         if (agent.chat.input === 'file' && agent.chat.accept.length === 0) {
             ctx.addIssue({ code: 'custom', path: ['chat', 'accept'], message: 'File input needs at least one allowed file type' })
         }
+
+        // Suggestion buttons come from the model, so only internal AI agents can turn them on
+        if (agent.chat.suggestions.enabled && (agent.type !== 'internal' || agent.ai.mode !== 'model')) {
+            ctx.addIssue({ code: 'custom', path: ['chat', 'suggestions'], message: 'Suggestions need an internal AI agent (ai.mode "model")' })
+        }
+        
         // AI and MCP settings of internal agents
         if (agent.type === 'internal') {
             const { ai, mcp, env } = agent

@@ -15,6 +15,7 @@ import { AGENT_CHANNEL_HEADER } from '@/agents/types'
 import { MessageInput } from '@/features/ai-chat/components/MessageInput'
 import { MessageList } from '@/features/ai-chat/components/MessageList'
 import { ArtifactPanel } from '@/features/ai-chat/components/ArtifactPanel'
+import { Button } from '@/design-system/components/ui/button'
 import type {
     AgentApproval,
     AgentToolResult,
@@ -83,7 +84,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
         .map((p) => p as { type: string; toolName?: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string; approval?: { id: string } })
         .map((p) => ({ ...p, toolName: p.toolName ?? p.type.slice(5) }))
-        .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui' && p.toolName !== 'load_skill')
+        .filter((p) => !/^eve_/.test(p.toolName) && p.toolName !== 'render_ui' && p.toolName !== 'load_skill' && p.toolName !== 'suggest_followups')
     const tools: AgentToolResult[] = toolParts.map((p) => ({
         id: p.toolCallId,
         name: p.toolName,
@@ -183,6 +184,20 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         }
         return null
     }, [messages])
+
+    // Follow-up questions from the agent's suggest_followups tool, only for the latest finished answer
+    const suggestions = useMemo<string[]>(() => {
+        if (busy) return []
+        const last = messages[messages.length - 1]
+        if (last?.role !== 'assistant') return []
+        for (let i = last.parts.length - 1; i >= 0; i--) {
+            const p = last.parts[i] as { type: string; toolName?: string; state?: string; output?: { ok?: unknown; questions?: unknown } }
+            const name = p.type === 'dynamic-tool' ? p.toolName : p.type.startsWith('tool-') ? p.type.slice(5) : undefined
+            if (name !== 'suggest_followups' || p.state !== 'output-available' || p.output?.ok !== true || !Array.isArray(p.output.questions)) continue
+            return p.output.questions.filter((q): q is string => typeof q === 'string' && q.trim().length > 0).slice(0, 5)
+        }
+        return []
+    }, [messages, busy])
 
     // Welcome line first, then the conversation; a question counts as answered once a later user message exists.
     const shownMessages = useMemo<Message[]>(() => {
@@ -432,6 +447,15 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                                 onNewChat={resetChat}
                                 messagesEndRef={messagesEndRef}
                             />
+                            {suggestions.length > 0 && (
+                                <div className='mt-2 flex flex-wrap gap-2' aria-label='Suggested follow-up questions'>
+                                    {suggestions.map((q) => (
+                                        <Button key={q} variant='outline' size='sm' className='h-auto whitespace-normal text-left' onClick={() => send(q)}>
+                                            {q}
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
                         <div className='p-4 border-t border-border bg-background'>

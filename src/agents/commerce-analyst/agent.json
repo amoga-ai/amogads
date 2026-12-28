@@ -47,7 +47,8 @@
         "placeholder": "Ask about sales, orders, products…",
         "input": "text",
         "accept": [],
-        "presets": []
+        "presets": [],
+        "suggestions": { "enabled": true, "count": 3 }
     },
     "ui": {
         "mode": "both",
