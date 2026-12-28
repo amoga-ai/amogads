@@ -33,7 +33,13 @@
             "timeoutMs": 30000
         }
     ],
-    "skills": ["weekly-sales-report", "month-comparison", "order-health-check", "daily-snapshot", "store-overview"],
+    "skills": [
+        "weekly-sales-report",
+        "month-comparison",
+        "order-health-check",
+        "daily-snapshot",
+        "store-overview"
+    ],
     "chat": {
         "welcome": "Hi, I'm the Commerce Analyst. Ask me about sales, orders, products, customers or coupons.",
         "placeholder": "Ask about sales, orders, products…",
@@ -42,7 +48,19 @@
         "presets": []
     },
     "ui": {
-        "mode": "fixed"
+        "mode": "both",
+        "templates": [],
+        "aiComponents": [
+            "Card",
+            "Stack",
+            "Heading",
+            "Text",
+            "Table",
+            "Metric",
+            "BarChart",
+            "LineChart",
+            "PieChart"
+        ]
     },
     "layout": {
         "showAgentSwitcher": false,

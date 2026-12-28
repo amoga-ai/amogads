@@ -63,6 +63,10 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         .filter((p) => p.type === 'text')
         .map((p) => (p as { text: string }).text)
         .join('\n\n')
+        // Some models leak their thinking tags into the answer; never show them
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<\/?think>/gi, '')
+        .trim()
     const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
     // Agent cards (e.g. the PDF to Doc card); the workflow updates each card part as its flow moves on
     const cards = m.parts

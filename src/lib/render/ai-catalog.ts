@@ -47,7 +47,8 @@ export function aiUiInstructions(allowed: readonly string[]): string {
         'When a table, chart or KPI makes the answer clearer, call the render_ui tool with a UI spec; otherwise answer in text only.',
         'Spec format: { "root": "<id>", "elements": { "<id>": { "type": "<Component>", "props": { ... }, "children": ["<id>", ...] } } }.',
         'Rules: use only these components; every id in children must exist in elements; leaf elements have "children": []; at most 30 elements; use only numbers and facts from your data or the document.',
-        'Text: write ONE short sentence in total (no lists, do not repeat the numbers shown in the visual); the visual appears below your text, so never say "above".',
+        'Order: call render_ui first, then write your text once (never repeat the same sentence). Keep the text short and do not repeat the numbers the visual already shows (if a skill defines a report format, follow it). The visual appears below your text, so never say "above".',
+        'Skip the visual when there is no data or all values are zero: answer in one sentence instead.',
         'Components:',
         ...names.map((n) => `- ${DOCS[n]}`),
     ].join('\n')
