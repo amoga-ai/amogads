@@ -219,6 +219,9 @@ const internalAgentSchema = z
         views: z.array(viewSchema).max(6).default([]),
         // The view shown automatically when a chat opens (the "start message"); must be one of views
         startView: viewId.optional(),
+        // Where each key comes from: "app" = shared env (e.g. WOO_MCP_URL), "agent" = the agent's own (e.g. COMMERCE_ANALYST__WOO_MCP_URL, else the shared one)
+        // Keys: "ai" (AI API key and model env) and "mcp.<server name>" (that MCP's URL and token). Missing = "app".
+        envMap: z.record(z.string().regex(/^(ai|mcp\.[a-z][a-z0-9]{1,20})$/, 'Use "ai" or "mcp.<server name>"'), z.enum(['app', 'agent'])).default({}),
     })
     .strict()
 
@@ -304,6 +307,13 @@ export const AgentSettingsSchema = z
                     }
                 }
             })
+
+            // envMap entries for MCP servers must name a server this agent has
+            for (const key of Object.keys(agent.envMap)) {
+                if (key.startsWith('mcp.') && !mcp.some((s) => `mcp.${s.name}` === key)) {
+                    ctx.addIssue({ code: 'custom', path: ['envMap', key], message: `No MCP server named "${key.slice(4)}"` })
+                }
+            }
 
             // Views: unique ids, a valid start view, sources on this agent's MCP allow list, follow-ups to existing views
             const viewIds = new Set(agent.views.map((v) => v.id))

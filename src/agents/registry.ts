@@ -4,6 +4,7 @@ import { AgentSettingsSchema, type AgentSettings } from './types'
 import pdfToDoc from './pdf-to-doc/agent.json'
 import commerceAnalyst from './commerce-analyst/agent.json'
 import chatWithFile from './chat-with-file/agent.json'
+import { readAgentEnv } from './runtime/env'
 
 // Each agent's agent.json is listed here (one line per agent)
 const SOURCES: unknown[] = [pdfToDoc, commerceAnalyst, chatWithFile]
@@ -47,7 +48,7 @@ export function missingEnv(agent: AgentSettings): string[] {
   if (typeof window !== 'undefined') {
     throw new Error('missingEnv() can only run on the server')
   }
-  return agent.env.filter((name) => !process.env[name]?.trim())
+  return agent.env.filter((name) => !readAgentEnv(agent, name))
 }
 
 // Agents that have their own page at /<id>: internal, not disabled, with the link channel on

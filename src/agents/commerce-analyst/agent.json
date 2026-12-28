@@ -46,6 +46,7 @@
         "store-overview"
     ],
     "startView": "order-summary",
+    "envMap": { "ai": "app", "mcp.woo": "agent" },
     "views": [
         {
             "id": "order-summary",

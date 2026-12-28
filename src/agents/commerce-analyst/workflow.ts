@@ -1,12 +1,12 @@
 // The Commerce Analyst workflow: one durable run per chat turn; the model call and each Woo tool call are saved steps.
 import { WorkflowAgent, type ModelCallStreamPart } from '@ai-sdk/workflow'
-import { convertToModelMessages, hasToolCall, isStepCount, type UIMessage } from 'ai'
+import { convertToModelMessages, isStepCount, type UIMessage } from 'ai'
 import { getWritable } from 'workflow'
 import settings from './agent.json'
 import { openRouterModel, readAgentPrompt, todayLine } from '../runtime/ai'
 import { buildMcpTools } from '../runtime/mcp'
 import { readSkillSummaries, skillsPrompt, skillTools } from '../runtime/skills'
-import { readUiScope, uiTools, readSuggestScope, suggestTools } from '@/agents/runtime/ui'
+import { readUiScope, uiTools, readSuggestScope, suggestTools, followUpsDone } from '@/agents/runtime/ui'
 
 const AGENT_ID = settings.id
 
@@ -40,7 +40,7 @@ export async function commerceAnalyst(messages: UIMessage[]) {
         messages: await convertToModelMessages(messages),
         writable: getWritable<ModelCallStreamPart>(),
         stopWhen: suggest.enabled
-            ? [isStepCount(settings.ai.maxSteps ?? 10), hasToolCall('suggest_followups')]
+            ? [isStepCount(settings.ai.maxSteps ?? 10), followUpsDone]
             : isStepCount(settings.ai.maxSteps ?? 10),
     })
 

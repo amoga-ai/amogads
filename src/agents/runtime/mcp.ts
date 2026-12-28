@@ -3,6 +3,7 @@ import { createMCPClient } from '@ai-sdk/mcp'
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import { FatalError } from 'workflow'
 import { getAgent } from '../registry'
+import { envNotSetMessage, readAgentEnv } from './env'
 
 type McpServer = Extract<NonNullable<ReturnType<typeof getAgent>>, { type: 'internal' }>['mcp'][number]
 type McpToolDef = { name: string; description: string; inputSchema: Record<string, unknown> }
@@ -19,12 +20,14 @@ function serverOf(agentId: string, serverName: string): McpServer {
     return server
 }
 
-// Opens a client; URL and token are read from env here, so they are never saved in the run
-async function connect(server: McpServer) {
-    const url = process.env[server.urlEnv]?.trim()
-    if (!url) throw new FatalError(`${server.urlEnv} is not set`)
-    const token = server.tokenEnv ? process.env[server.tokenEnv]?.trim() : undefined
-    if (server.tokenEnv && !token) throw new FatalError(`${server.tokenEnv} is not set`)
+// Opens a client; URL and token are read from env here (by the agent's envMap), so they are never saved in the run
+async function connect(agentId: string, server: McpServer) {
+    const agent = getAgent(agentId)
+    if (!agent) throw new FatalError(`Agent "${agentId}" not found`)
+    const url = readAgentEnv(agent, server.urlEnv)
+    if (!url) throw new FatalError(envNotSetMessage(agent, server.urlEnv))
+    const token = server.tokenEnv ? readAgentEnv(agent, server.tokenEnv) : undefined
+    if (server.tokenEnv && !token) throw new FatalError(envNotSetMessage(agent, server.tokenEnv))
     return createMCPClient({
         transport: { type: 'http', url, headers: token ? { Authorization: `Bearer ${token}` } : undefined },
         clientName: 'amogads-agents',
@@ -42,7 +45,7 @@ export async function listMcpTools(agentId: string, serverName: string): Promise
     if (hit && Date.now() - hit.at < LIST_TTL_MS) return hit.tools
 
     const server = serverOf(agentId, serverName)
-    const client = await connect(server)
+    const client = await connect(agentId, server)
     try {
         const allowed = new Set(server.allow)
         const tools: McpToolDef[] = []
@@ -101,7 +104,7 @@ export async function callMcpTool(agentId: string, serverName: string, toolName:
     'use step'
     const server = serverOf(agentId, serverName)
     if (!server.allow.includes(toolName)) throw new FatalError(`Tool "${toolName}" is not allowed for "${agentId}"`)
-    const client = await connect(server)
+    const client = await connect(agentId, server)
     try {
         const res = (await client.callTool({ name: toolName, arguments: args, options: { timeout: server.timeoutMs } })) as {
             content?: Array<{ type: string; text?: string }>

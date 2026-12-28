@@ -1,5 +1,5 @@
 // AI UI for agents: the render_ui tool and its instructions, limited to the agent's ui.aiComponents (agent.json)
-import { tool } from 'ai'
+import { tool, type StopCondition, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { getAgent } from '@/agents/registry'
 import { aiUiInstructions, validateAiSpec } from '@/lib/render/ai-catalog'
@@ -103,4 +103,12 @@ export function suggestTools(agentId: string) {
             execute: async ({ questions }) => checkSuggestions(agentId, questions),
         }),
     }
+}
+
+// Stop rule for agents with suggestion buttons: end the run once suggest_followups was called AND an answer text exists,
+// so the answer is never written twice (stops right after) and never lost (if the buttons come first, the model still writes it)
+export const followUpsDone: StopCondition<ToolSet> = ({ steps }) => {
+    const last = steps[steps.length - 1]
+    const called = last?.toolCalls?.some((c) => c.toolName === 'suggest_followups') ?? false
+    return called && steps.some((s) => s.text.trim().length > 0)
 }

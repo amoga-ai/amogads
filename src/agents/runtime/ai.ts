@@ -5,6 +5,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import { FatalError } from 'workflow'
 import { getAgent } from '../registry'
 import type { AgentSettings } from '../types'
+import { envNotSetMessage, readAgentEnv } from './env'
 
 type AiAgent = AgentSettings & { type: 'internal' }
 
@@ -19,9 +20,9 @@ function aiAgent(agentId: string): AiAgent {
 // so the API key is read from env there and never saved in the workflow tables.
 export function openRouterModel(agentId: string) {
     const agent = aiAgent(agentId)
-    const apiKey = process.env.OPENROUTER_API_KEY?.trim()
-    if (!apiKey) throw new FatalError('OPENROUTER_API_KEY is not set')
-    const modelName = (agent.ai.modelEnv && process.env[agent.ai.modelEnv]?.trim()) || agent.ai.defaultModel
+    const apiKey = readAgentEnv(agent, 'OPENROUTER_API_KEY')
+    if (!apiKey) throw new FatalError(envNotSetMessage(agent, 'OPENROUTER_API_KEY'))
+    const modelName = (agent.ai.modelEnv && readAgentEnv(agent, agent.ai.modelEnv)) || agent.ai.defaultModel
     if (!modelName) throw new FatalError(`No model set for "${agentId}"`)
     return createOpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey }).chat(modelName)
 }
