@@ -1,0 +1,31 @@
+{
+  "root": "card",
+  "elements": {
+    "card": {
+      "type": "Card",
+      "props": { "title": { "$state": "/title" }, "description": { "$state": "/subtitle" }, "maxWidth": "full", "centered": null },
+      "children": ["chart", "empty"]
+    },
+    "chart": {
+      "type": "BarChart",
+      "props": {
+        "data": { "$state": "/data" },
+        "series": { "$state": "/series" },
+        "categoryKey": { "$state": "/categoryKey" },
+        "className": null,
+        "height": 260,
+        "showGrid": true,
+        "showLegend": false
+      },
+      "visible": { "$state": "/hasData" },
+      "children": []
+    },
+    "empty": {
+      "type": "Text",
+      "props": { "text": { "$state": "/emptyText" }, "variant": "muted" },
+      "visible": { "$state": "/isEmpty" },
+      "children": []
+    }
+  },
+  "state": { "title": "", "subtitle": null, "data": [], "series": [], "categoryKey": "name", "hasData": false, "isEmpty": true, "emptyText": "No data yet." }
+}

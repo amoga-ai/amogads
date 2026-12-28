@@ -3,7 +3,7 @@ import { WorkflowAgent, type ModelCallStreamPart } from '@ai-sdk/workflow'
 import { convertToModelMessages, hasToolCall, isStepCount, type UIMessage } from 'ai'
 import { getWritable } from 'workflow'
 import settings from './agent.json'
-import { openRouterModel, readAgentPrompt } from '../runtime/ai'
+import { openRouterModel, readAgentPrompt, todayLine } from '../runtime/ai'
 import { buildMcpTools } from '../runtime/mcp'
 import { readSkillSummaries, skillsPrompt, skillTools } from '../runtime/skills'
 import { readUiScope, uiTools, readSuggestScope, suggestTools } from '@/agents/runtime/ui'
@@ -19,17 +19,18 @@ async function createModel() {
 export async function commerceAnalyst(messages: UIMessage[]) {
     'use workflow'
 
-    const [prompt, skills, mcpTools, ui, suggest] = await Promise.all([
+    const [prompt, skills, mcpTools, ui, suggest, today] = await Promise.all([
         readAgentPrompt(AGENT_ID),
         readSkillSummaries(AGENT_ID),
         buildMcpTools(AGENT_ID, settings.mcp.map((s) => s.name)),
         readUiScope(AGENT_ID),
-        readSuggestScope(AGENT_ID)
+        readSuggestScope(AGENT_ID),
+        todayLine(AGENT_ID),
     ])
 
     const agent = new WorkflowAgent({
         model: createModel,
-        instructions: [prompt, skillsPrompt(skills), ui.instructions, suggest.instructions].filter(Boolean).join('\n\n'),
+        instructions: [prompt, today, skillsPrompt(skills), ui.instructions, suggest.instructions].filter(Boolean).join('\n\n'),
         tools: { ...mcpTools, ...skillTools, ...(ui.enabled ? uiTools(AGENT_ID) : {}), ...(suggest.enabled ? suggestTools(AGENT_ID) : {}) },
         includeMessagesInToolExecution: false,
         providerOptions: { openai: { parallelToolCalls: settings.ai.parallelToolCalls ?? false } },

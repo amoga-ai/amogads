@@ -18,7 +18,11 @@ const channelsSchema = z
 
 const chatSchema = z
     .object({
-        welcome: z.string().min(1),
+        welcome: z
+            .string()
+            .min(1)
+            .max(500)
+            .refine((s) => !/\{(?!agentName\}|userName\})[^}]*\}/.test(s), 'Only {agentName} and {userName} placeholders are allowed'),
         placeholder: z.string().max(120).optional(),
         input: z.enum(['text', 'file']).default('text'),
         accept: z.array(z.string().regex(/^\.[a-z0-9]+$/, 'Use extensions like .pdf')).default([]),
@@ -79,6 +83,18 @@ const aiSchema = z
         prompt: z.string().regex(/^prompts\/[a-z0-9-]+\.md$/, 'Use a file in prompts/, e.g. prompts/system.md').optional(),
         parallelToolCalls: z.boolean().default(false),
         maxSteps: z.number().int().min(1).max(25).default(10),
+        timeZone: z
+            .string()
+            .max(64)
+            .refine((tz) => {
+                try {
+                    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+                    return true
+                } catch {
+                    return false
+                }
+            }, 'Use a time zone name like UTC or Asia/Kolkata')
+            .default('UTC'),
     })
     .strict()
 
@@ -90,6 +106,7 @@ const mcpServerSchema = z
         tokenEnv: envName.optional(),
         allow: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).min(1).max(50),
         timeoutMs: z.number().int().min(1_000).max(120_000).default(30_000),
+        maxResultKb: z.number().int().min(4).max(500).default(40),
     })
     .strict()
 
@@ -103,16 +120,105 @@ const scanSchema = z
     })
     .strict()
 
+// Views: preset buttons that show design-system templates filled with MCP data, no AI (agent.json "views")
+const viewId = z.string().regex(/^[a-z][a-z0-9-]{1,40}$/)
+// Dot path into a tool result; "key=value" picks a list item, e.g. statuses.slug=pending.total
+const fieldPath = z
+    .string()
+    .regex(/^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$/, 'Use a dot path like report.0.total_sales or statuses.slug=pending.total')
+const valueFormat = z.enum(['text', 'number', 'money', 'percent', 'date', 'datetime'])
+const viewSourceSchema = z
+    .object({
+        server: z.string().regex(/^[a-z][a-z0-9]{1,20}$/),
+        tool: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+        args: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+    })
+    .strict()
+const sectionBase = { title: z.string().min(1).max(80), subtitle: z.string().max(160).optional() }
+const kpiSectionSchema = z
+    .object({
+        ...sectionBase,
+        kind: z.literal('kpi'),
+        source: viewSourceSchema.optional(),
+        cards: z
+            .array(
+                z
+                    .object({
+                        label: z.string().min(1).max(40),
+                        description: z.string().max(80).optional(),
+                        source: viewSourceSchema.optional(),
+                        value: fieldPath,
+                        format: valueFormat.default('number'),
+                        prefix: z.string().max(5).optional(),
+                        note: fieldPath.optional(),
+                        noteFormat: valueFormat.default('number'),
+                        noteLabel: z.string().max(30).optional(),
+                    })
+                    .strict(),
+            )
+            .min(1)
+            .max(8),
+    })
+    .strict()
+const tableSectionSchema = z
+    .object({
+        ...sectionBase,
+        kind: z.literal('table'),
+        source: viewSourceSchema,
+        rows: fieldPath,
+        limit: z.number().int().min(1).max(50).default(10),
+        columns: z
+            .array(z.object({ label: z.string().min(1).max(40), fields: z.array(fieldPath).min(1).max(3), format: valueFormat.default('text') }).strict())
+            .min(1)
+            .max(10),
+        caption: z.string().max(160).optional(),
+        emptyText: z.string().max(160).optional(),
+    })
+    .strict()
+const chartSectionSchema = z
+    .object({
+        ...sectionBase,
+        kind: z.literal('chart'),
+        source: viewSourceSchema,
+        rows: fieldPath,
+        category: fieldPath,
+        value: fieldPath,
+        valueLabel: z.string().min(1).max(40),
+        skipZero: z.boolean().default(true),
+        limit: z.number().int().min(1).max(20).default(10),
+        emptyText: z.string().max(160).optional(),
+    })
+    .strict()
+const sectionSchema = z.discriminatedUnion('kind', [kpiSectionSchema, tableSectionSchema, chartSectionSchema])
+// A follow-up button: either another view (no AI) or a prompt sent to the AI
+const followUpSchema = z
+    .object({ label: z.string().min(1).max(60), view: viewId.optional(), prompt: z.string().min(1).max(500).optional() })
+    .strict()
+    .refine((f) => Boolean(f.view) !== Boolean(f.prompt), 'Set either view or prompt')
+const viewSchema = z
+    .object({
+        id: viewId,
+        label: z.string().min(1).max(40),
+        sections: z.array(sectionSchema).min(1).max(6),
+        followUps: z.array(followUpSchema).max(4).default([]),
+    })
+    .strict()
+export type AgentView = z.infer<typeof viewSchema>
+export type AgentViewSection = z.infer<typeof sectionSchema>
+
 const internalAgentSchema = z
     .object({
         ...baseFields,
         type: z.literal('internal'),
         internal: z.object({ workflow: z.string().min(1) }).strict(),
-        ai: aiSchema.default({ mode: 'none', parallelToolCalls: false, maxSteps: 10 }),
+        ai: aiSchema.default({ mode: 'none', parallelToolCalls: false, maxSteps: 10, timeZone: 'UTC' }),
         mcp: z.array(mcpServerSchema).max(5).default([]),
         // Skill folders under skills/<name>/SKILL.md (Agent Skills format)
         skills: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'Use the skill folder name, e.g. weekly-sales-report')).max(30).default([]),
         scan: scanSchema.optional(),
+        views: z.array(viewSchema).max(6).default([]),
+        // The view shown automatically when a chat opens (the "start message"); must be one of views
+        startView: viewId.optional(),
     })
     .strict()
 
@@ -162,12 +268,11 @@ export const AgentSettingsSchema = z
         if (agent.chat.input === 'file' && agent.chat.accept.length === 0) {
             ctx.addIssue({ code: 'custom', path: ['chat', 'accept'], message: 'File input needs at least one allowed file type' })
         }
-
         // Suggestion buttons come from the model, so only internal AI agents can turn them on
         if (agent.chat.suggestions.enabled && (agent.type !== 'internal' || agent.ai.mode !== 'model')) {
             ctx.addIssue({ code: 'custom', path: ['chat', 'suggestions'], message: 'Suggestions need an internal AI agent (ai.mode "model")' })
         }
-        
+
         // AI and MCP settings of internal agents
         if (agent.type === 'internal') {
             const { ai, mcp, env } = agent
@@ -199,6 +304,34 @@ export const AgentSettingsSchema = z
                     }
                 }
             })
+
+            // Views: unique ids, a valid start view, sources on this agent's MCP allow list, follow-ups to existing views
+            const viewIds = new Set(agent.views.map((v) => v.id))
+            if (viewIds.size !== agent.views.length) ctx.addIssue({ code: 'custom', path: ['views'], message: 'Each view id must be unique' })
+            if (agent.startView && !viewIds.has(agent.startView)) {
+                ctx.addIssue({ code: 'custom', path: ['startView'], message: `Unknown view "${agent.startView}"` })
+            }
+            agent.views.forEach((view, i) => {
+                view.sections.forEach((section, j) => {
+                    const sources = section.kind === 'kpi' ? section.cards.map((c) => c.source ?? section.source) : [section.source]
+                    for (const source of sources) {
+                        const path = ['views', i, 'sections', j]
+                        if (!source) {
+                            ctx.addIssue({ code: 'custom', path, message: `View "${view.id}": each card needs a source (on the card or the section)` })
+                            continue
+                        }
+                        const server = mcp.find((s) => s.name === source.server)
+                        if (!server) ctx.addIssue({ code: 'custom', path, message: `View "${view.id}" uses unknown MCP server "${source.server}"` })
+                        else if (!server.allow.includes(source.tool)) {
+                            ctx.addIssue({ code: 'custom', path, message: `View "${view.id}": "${source.tool}" is not in the "${server.name}" allow list` })
+                        }
+                    }
+                })
+                view.followUps.forEach((f, k) => {
+                    if (f.view && !viewIds.has(f.view)) ctx.addIssue({ code: 'custom', path: ['views', i, 'followUps', k], message: `Unknown view "${f.view}"` })
+                })
+            })
+
             if (agent.skills.length && ai.mode !== 'model') {
                 ctx.addIssue({ code: 'custom', path: ['skills'], message: 'Skills need an AI agent (ai.mode "model")' })
             }

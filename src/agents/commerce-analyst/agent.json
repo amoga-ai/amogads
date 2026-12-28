@@ -15,6 +15,7 @@
         "defaultModel": "qwen/qwen3.6-flash",
         "prompt": "prompts/system.md",
         "parallelToolCalls": false,
+        "timeZone": "UTC",
         "maxSteps": 10
     },
     "mcp": [
@@ -30,9 +31,11 @@
                 "list_products",
                 "get_customers_report",
                 "list_customers",
-                "get_coupons_report"
+                "get_coupons_report",
+                "top_customers"
             ],
-            "timeoutMs": 30000
+            "timeoutMs": 30000,
+            "maxResultKb": 30
         }
     ],
     "skills": [
@@ -42,13 +45,121 @@
         "daily-snapshot",
         "store-overview"
     ],
+    "startView": "order-summary",
+    "views": [
+        {
+            "id": "order-summary",
+            "label": "Order summary",
+            "sections": [
+                {
+                    "kind": "kpi",
+                    "title": "Orders overview",
+                    "subtitle": "Live store data",
+                    "source": { "server": "woo", "tool": "get_orders_report" },
+                    "cards": [
+                        { "label": "Total orders", "description": "All statuses", "value": "all_orders" },
+                        { "label": "Pending", "description": "Awaiting payment", "value": "statuses.slug=pending.total", "note": "statuses.slug=pending.percent", "noteFormat": "percent", "noteLabel": " of total" },
+                        { "label": "Processing", "description": "Currently processing", "value": "statuses.slug=processing.total", "note": "statuses.slug=processing.percent", "noteFormat": "percent", "noteLabel": " of total" },
+                        { "label": "Completed", "description": "Successfully completed", "value": "statuses.slug=completed.total", "note": "statuses.slug=completed.percent", "noteFormat": "percent", "noteLabel": " of total" }
+                    ]
+                },
+                {
+                    "kind": "chart",
+                    "title": "Orders by status",
+                    "subtitle": "All time",
+                    "source": { "server": "woo", "tool": "get_orders_report" },
+                    "rows": "statuses",
+                    "category": "name",
+                    "value": "total",
+                    "valueLabel": "Orders"
+                },
+                {
+                    "kind": "table",
+                    "title": "Last 5 orders",
+                    "source": { "server": "woo", "tool": "list_orders", "args": { "sort": "date", "limit": 5, "fields": "id,number,date_created,status,total,billing" } },
+                    "rows": "items",
+                    "limit": 5,
+                    "columns": [
+                        { "label": "Order", "fields": ["number"] },
+                        { "label": "Date", "fields": ["date_created"], "format": "date" },
+                        { "label": "Customer", "fields": ["billing.first_name", "billing.last_name"] },
+                        { "label": "Status", "fields": ["status"] },
+                        { "label": "Total", "fields": ["total"], "format": "money" }
+                    ],
+                    "emptyText": "No orders yet."
+                }
+            ],
+            "followUps": [
+                { "label": "Top 10 orders", "view": "top-orders" },
+                { "label": "Top 10 customers", "view": "top-customers" },
+                { "label": "Explain the pending orders", "prompt": "Explain the pending orders and what I should do about them" }
+            ]
+        },
+        {
+            "id": "top-orders",
+            "label": "Top 10 orders",
+            "sections": [
+                {
+                    "kind": "table",
+                    "title": "Top 10 orders",
+                    "subtitle": "By order total",
+                    "source": { "server": "woo", "tool": "list_orders", "args": { "sort": "total", "limit": 10, "fields": "id,number,date_created,status,total,billing" } },
+                    "rows": "items",
+                    "columns": [
+                        { "label": "Order", "fields": ["number"] },
+                        { "label": "Date", "fields": ["date_created"], "format": "date" },
+                        { "label": "Customer", "fields": ["billing.first_name", "billing.last_name"] },
+                        { "label": "Status", "fields": ["status"] },
+                        { "label": "Total", "fields": ["total"], "format": "money" }
+                    ],
+                    "caption": "From the newest {sortedFrom} orders",
+                    "emptyText": "No orders yet."
+                }
+            ],
+            "followUps": [
+                { "label": "Order summary", "view": "order-summary" },
+                { "label": "Top 10 customers", "view": "top-customers" },
+                { "label": "Which of these are still pending?", "prompt": "Which of the top 10 orders by total are still pending?" }
+            ]
+        },
+        {
+            "id": "top-customers",
+            "label": "Top 10 customers",
+            "sections": [
+                {
+                    "kind": "table",
+                    "title": "Top 10 customers",
+                    "subtitle": "By total spent (paid orders)",
+                    "source": { "server": "woo", "tool": "top_customers", "args": { "limit": 10 } },
+                    "rows": "items",
+                    "columns": [
+                        { "label": "Customer", "fields": ["name"] },
+                        { "label": "Email", "fields": ["email"] },
+                        { "label": "Orders", "fields": ["orders"], "format": "number" },
+                        { "label": "Total spent", "fields": ["total_spent"], "format": "money" },
+                        { "label": "Last order", "fields": ["last_order"], "format": "date" }
+                    ],
+                    "caption": "From {ordersRead} paid orders",
+                    "emptyText": "No paid orders yet."
+                }
+            ],
+            "followUps": [
+                { "label": "Order summary", "view": "order-summary" },
+                { "label": "Top 10 orders", "view": "top-orders" },
+                { "label": "What do my top customers buy?", "prompt": "What do my top customers usually buy?" }
+            ]
+        }
+    ],
     "chat": {
-        "welcome": "Hi, I'm the Commerce Analyst. Ask me about sales, orders, products, customers or coupons.",
+        "welcome": "Welcome to {agentName}, {userName}. Ask me about sales, orders, products, customers or coupons.",
         "placeholder": "Ask about sales, orders, products…",
         "input": "text",
         "accept": [],
         "presets": [],
-        "suggestions": { "enabled": true, "count": 3 }
+        "suggestions": {
+            "enabled": true,
+            "count": 3
+        }
     },
     "ui": {
         "mode": "both",

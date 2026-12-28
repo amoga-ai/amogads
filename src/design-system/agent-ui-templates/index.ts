@@ -4,9 +4,20 @@ import { z } from 'zod'
 import { playgroundCatalog } from '@/lib/render/catalog'
 import fileCardTemplate from './file-card/template.json'
 import fileCardManifest from './file-card/manifest.json'
+import kpiCardsTemplate from './kpi-cards/template.json'
+import kpiCardsManifest from './kpi-cards/manifest.json'
+import dataTableTemplate from './data-table/template.json'
+import dataTableManifest from './data-table/manifest.json'
+import barChartTemplate from './bar-chart/template.json'
+import barChartManifest from './bar-chart/manifest.json'
 
 // Add new templates here: one folder each, with template.json and manifest.json
-const SOURCES = [{ template: fileCardTemplate, manifest: fileCardManifest }] as const
+const SOURCES = [
+    { template: fileCardTemplate, manifest: fileCardManifest },
+    { template: kpiCardsTemplate, manifest: kpiCardsManifest },
+    { template: dataTableTemplate, manifest: dataTableManifest },
+    { template: barChartTemplate, manifest: barChartManifest },
+] as const
 
 const manifestSchema = z
     .object({

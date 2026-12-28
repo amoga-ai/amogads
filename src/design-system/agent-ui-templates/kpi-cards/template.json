@@ -1,0 +1,27 @@
+{
+  "root": "card",
+  "elements": {
+    "card": {
+      "type": "Card",
+      "props": { "title": { "$state": "/title" }, "description": { "$state": "/subtitle" }, "maxWidth": "full", "centered": null },
+      "children": ["grid"]
+    },
+    "grid": {
+      "type": "Grid",
+      "props": { "columns": 2, "gap": "md" },
+      "repeat": { "statePath": "/cards" },
+      "children": ["item"]
+    },
+    "item": {
+      "type": "Card",
+      "props": { "title": { "$item": "label" }, "description": { "$item": "note" }, "maxWidth": "full", "centered": null },
+      "children": ["value"]
+    },
+    "value": {
+      "type": "Heading",
+      "props": { "text": { "$item": "value" }, "level": "h2" },
+      "children": []
+    }
+  },
+  "state": { "title": "", "subtitle": null, "columns": 2, "cards": [] }
+}

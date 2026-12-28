@@ -1,0 +1,25 @@
+{
+    "name": "kpi-cards",
+    "description": "Dashboard cards: a title and a grid of metrics (label, value, optional note and prefix). Filled from API data, no AI.",
+    "components": [
+        {
+            "name": "Card",
+            "path": "src/lib/render/registry.tsx"
+        },
+        {
+            "name": "Grid",
+            "path": "src/lib/render/registry.tsx"
+        },
+        {
+            "name": "Heading",
+            "path": "src/lib/render/registry.tsx"
+        }
+    ],
+    "actions": [],
+    "state": {
+        "title": "Card title",
+        "subtitle": "Optional line under the title (e.g. the date range)",
+        "cards": "List of { label, value, note, prefix } (all text), e.g. { label: 'Today', value: '1,535.98', note: '10 orders', prefix: '$' }",
+        "columns": "How many cards per row (1-4)"
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "root": "card",
+  "elements": {
+    "card": {
+      "type": "Card",
+      "props": { "title": { "$state": "/title" }, "description": { "$state": "/subtitle" }, "maxWidth": "full", "centered": null },
+      "children": ["table", "empty"]
+    },
+    "table": {
+      "type": "Table",
+      "props": { "columns": { "$state": "/columns" }, "rows": { "$state": "/rows" }, "caption": { "$state": "/caption" } },
+      "visible": { "$state": "/hasRows" },
+      "children": []
+    },
+    "empty": {
+      "type": "Text",
+      "props": { "text": { "$state": "/emptyText" }, "variant": "muted" },
+      "visible": { "$state": "/isEmpty" },
+      "children": []
+    }
+  },
+  "state": { "title": "", "subtitle": null, "columns": [], "rows": [], "caption": null, "hasRows": false, "isEmpty": true, "emptyText": "No data yet." }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "data-table",
+  "description": "A titled table (columns + rows of text) with an empty-state line. Filled from API data, no AI.",
+  "components": [
+    { "name": "Card", "path": "src/lib/render/registry.tsx" },
+    { "name": "Table", "path": "src/lib/render/registry.tsx" },
+    { "name": "Text", "path": "src/lib/render/registry.tsx" }
+  ],
+  "actions": [],
+  "state": {
+    "title": "Table title",
+    "subtitle": "Optional line under the title",
+    "columns": "Header labels, e.g. ['Order', 'Date', 'Status', 'Total']",
+    "rows": "Rows of text cells, same order as columns",
+    "caption": "Optional note under the table (e.g. 'From the newest 37 orders')",
+    "hasRows": "true when rows is not empty",
+    "isEmpty": "true when rows is empty",
+    "emptyText": "Shown when there are no rows"
+  }
+}

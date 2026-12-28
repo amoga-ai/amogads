@@ -50,3 +50,13 @@ export async function readAgentPrompt(agentId: string): Promise<string> {
     promptCache.set(agentId, text)
     return text
 }
+
+// Step: today's date for the AI's instructions (models don't know it), in the agent's ai.timeZone; read once per run and saved with it
+export async function todayLine(agentId: string): Promise<string> {
+    'use step'
+    const timeZone = aiAgent(agentId).ai.timeZone
+    const now = new Date()
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+    const weekday = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }).format(now)
+    return `Today's date is ${date} (${weekday}, ${timeZone}). Use it for words like today, this week, recent or old.`
+}

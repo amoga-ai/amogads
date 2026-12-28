@@ -74,8 +74,30 @@ export async function listMcpTools(agentId: string, serverName: string): Promise
     }
 }
 
+// Keeps an AI tool result under the size cap: trims list items first, else cuts the text; either way it says so
+function capResult(result: unknown, maxKb: number): unknown {
+    const max = maxKb * 1024
+    const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8')
+    if (size(result) <= max) return result
+    if (result && typeof result === 'object' && Array.isArray((result as { items?: unknown }).items)) {
+        const r = result as { items: unknown[] }
+        let lo = 0
+        let hi = r.items.length
+        while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2)
+            if (size({ ...r, items: r.items.slice(0, mid) }) <= max) lo = mid
+            else hi = mid - 1
+        }
+        if (lo > 0) {
+            return { ...r, items: r.items.slice(0, lo), trimmed: `Only the first ${lo} of ${r.items.length} items fit the size limit. Ask again with fewer fields or a smaller page for the rest.` }
+        }
+    }
+    const text = JSON.stringify(result) ?? ''
+    return { trimmed: `The result was too large (${Math.round(text.length / 1024)} KB) and was cut. Ask again with fewer fields or a smaller page.`, partial: text.slice(0, max) }
+}
+
 // Calls one allowed tool. A tool-level error goes back to the model as text; network errors throw and the step is retried.
-export async function callMcpTool(agentId: string, serverName: string, toolName: string, args: Record<string, unknown>): Promise<unknown> {
+export async function callMcpTool(agentId: string, serverName: string, toolName: string, args: Record<string, unknown>, cap = false): Promise<unknown> {
     'use step'
     const server = serverOf(agentId, serverName)
     if (!server.allow.includes(toolName)) throw new FatalError(`Tool "${toolName}" is not allowed for "${agentId}"`)
@@ -88,11 +110,12 @@ export async function callMcpTool(agentId: string, serverName: string, toolName:
         }
         const text = (res.content ?? []).filter((c) => c.type === 'text' && c.text).map((c) => c.text).join('\n')
         if (res.isError) return { error: text.slice(0, MAX_ERROR_CHARS) || 'The tool returned an error' }
-        if (res.structuredContent !== undefined) return res.structuredContent
+        const done = (value: unknown) => (cap ? capResult(value, server.maxResultKb) : value)
+        if (res.structuredContent !== undefined) return done(res.structuredContent)
         try {
-            return JSON.parse(text)
+            return done(JSON.parse(text))
         } catch {
-            return text
+            return done(text)
         }
     } finally {
         await client.close().catch(() => { })
@@ -108,7 +131,7 @@ export async function buildMcpTools(agentId: string, serverNames: string[]): Pro
             tools[`${serverName}_${def.name}`] = tool({
                 description: def.description,
                 inputSchema: jsonSchema(def.inputSchema),
-                execute: (input) => callMcpTool(agentId, serverName, def.name, (input ?? {}) as Record<string, unknown>),
+                execute: (input) => callMcpTool(agentId, serverName, def.name, (input ?? {}) as Record<string, unknown>, true),
             })
         }
     }

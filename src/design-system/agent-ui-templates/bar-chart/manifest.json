@@ -1,0 +1,20 @@
+{
+  "name": "bar-chart",
+  "description": "A titled bar chart (one series) with an empty-state line. Filled from API data, no AI.",
+  "components": [
+    { "name": "Card", "path": "src/lib/render/registry.tsx" },
+    { "name": "BarChart", "path": "src/lib/render/registry.tsx" },
+    { "name": "Text", "path": "src/lib/render/registry.tsx" }
+  ],
+  "actions": [],
+  "state": {
+    "title": "Card title",
+    "subtitle": "Optional line under the title",
+    "data": "Bars as [{ name, value }], e.g. [{ name: 'Pending', value: 25 }]",
+    "series": "[{ dataKey: 'value', label: 'Orders', color: null }]",
+    "categoryKey": "The field holding each bar's name (name)",
+    "hasData": "true when data is not empty",
+    "isEmpty": "true when data is empty",
+    "emptyText": "Shown when there is no data"
+  }
+}

@@ -6,6 +6,7 @@ import { pdfToDocServer } from '../pdf-to-doc/server'
 import { getWorld } from 'workflow/runtime'
 import { commerceAnalystServer } from '../commerce-analyst/server'
 import { chatWithFileServer } from '../chat-with-file/server'
+import { runView } from './views'
 
 export type Channel = 'web' | 'link' | 'api' | 'slack' | 'telegram'
 
@@ -150,5 +151,18 @@ export function handleAgentRunAction(req: Request, { params }: RunParams) {
         const { action, ...payload } = body
         if (typeof action !== 'string' || !ACTION.test(action)) return jsonError(400, 'Invalid action')
         return opened.server.action(action, payload, opened.ctx)
+    })
+}
+
+// POST /api/agents/:id/views/:viewId   a preset button: MCP data shown in a design-system template, no AI
+export function handleAgentView(req: Request, { params }: { params: Promise<{ id: string; viewId: string }> }) {
+    return guard('view', async () => {
+        const { id, viewId } = await params
+        const opened = await open(id, channelOf(req))
+        if (opened instanceof Response) return opened
+        if (typeof viewId !== 'string' || !/^[a-z][a-z0-9-]{1,40}$/.test(viewId)) return jsonError(400, 'Invalid view')
+        const result = await runView(opened.ctx.agent.id, viewId)
+        if (!result) return jsonError(404, 'View not found')
+        return Response.json(result, { headers: { 'Cache-Control': 'no-store' } })
     })
 }

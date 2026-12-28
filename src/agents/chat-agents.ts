@@ -18,6 +18,7 @@ export type ChatAgent = {
     accept?: string[]
     maxFileBytes?: number
     placeholder?: string
+    startView?: string
 }
 
 // The chat shape of an internal agent (used by AI Chat's menu and by the agent's own page)
@@ -35,6 +36,7 @@ export function toChatAgent(a: AgentSettings & { type: 'internal' }): ChatAgent 
         accept: a.chat.accept,
         maxFileBytes: a.limits.maxFileMb * 1024 * 1024,
         placeholder: a.chat.placeholder,
+        startView: a.startView,
     }
 }
 
@@ -54,3 +56,14 @@ function build(): readonly ChatAgent[] {
 }
 
 export const CHAT_AGENTS = build()
+
+// Fills the welcome text: {agentName} = the agent's name, {userName} = the user's first name (removed cleanly when unknown)
+export function welcomeText(agent: { name: string; welcome: string }, fullName?: string | null): string {
+    const first = (fullName ?? '').trim().split(/\s+/)[0] ?? ''
+    // Letters, numbers and a few name characters only, so the name can't add formatting or links
+    const userName = first.replace(/[^\p{L}\p{N} .'-]/gu, '').slice(0, 40)
+    const filled = agent.welcome.replace(/\{agentName\}/g, agent.name)
+    return userName
+        ? filled.replace(/\{userName\}/g, userName)
+        : filled.replace(/[,\s]*\{userName\}/g, '').replace(/\s+([.!?])/g, '$1').trim()
+}

@@ -10,10 +10,12 @@ import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
 import { AGENT_CARDS } from '@/agents/cards'
 import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
+import { welcomeText } from '@/agents/chat-agents'
+import { useSession } from 'next-auth/react'
+import { FollowUpButtons, useAgentViews, viewCards } from './agent-views'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
 import { ArtifactPanel } from './components/ArtifactPanel'
-import { Button } from '@/design-system/components/ui/button'
 import {
   AgentApproval,
   AgentToolResult,
@@ -144,7 +146,7 @@ export function AiChat() {
         : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
     [agentId, agent]
   )
-  const { messages, sendMessage, addToolApprovalResponse, status, error } = useChat({
+  const { messages, sendMessage, setMessages, addToolApprovalResponse, status, error } = useChat({
     id: chatId,
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
@@ -179,39 +181,7 @@ export function AiChat() {
     return null
   }, [messages])
 
-  // Follow-up questions from the agent's suggest_followups tool, only for the latest finished answer
-  const suggestions = useMemo<string[]>(() => {
-    if (busy) return []
-    const last = messages[messages.length - 1]
-    if (last?.role !== 'assistant') return []
-    for (let i = last.parts.length - 1; i >= 0; i--) {
-      const p = last.parts[i] as { type: string; toolName?: string; state?: string; output?: { ok?: unknown; questions?: unknown } }
-      const name = p.type === 'dynamic-tool' ? p.toolName : p.type.startsWith('tool-') ? p.type.slice(5) : undefined
-      if (name !== 'suggest_followups' || p.state !== 'output-available' || p.output?.ok !== true || !Array.isArray(p.output.questions)) continue
-      return p.output.questions.filter((q): q is string => typeof q === 'string' && q.trim().length > 0).slice(0, 5)
-    }
-    return []
-  }, [messages, busy])
 
-  // Welcome line first, then the conversation; a question counts as answered once a later user message exists.
-  const shownMessages = useMemo<Message[]>(() => {
-    const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
-    const list: Message[] = [
-      { role: 'assistant', content: agent.welcome },
-      ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
-    ]
-    if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
-    return list
-  }, [messages, agent.welcome, error])
-
-  // Auto-scroll only the chat message pane.
-  useEffect(() => {
-    const messagePane = messagesScrollRef.current
-    if (!messagePane) return
-    requestAnimationFrame(() => {
-      messagePane.scrollTo({ top: messagePane.scrollHeight, behavior: 'smooth' })
-    })
-  }, [shownMessages])
 
   // Close dropdowns when clicking outside.
   useEffect(() => {
@@ -244,6 +214,41 @@ export function AiChat() {
     },
     [takesFile, chatDocument, agent, input, busy, sendMessage, pendingTextQuestion]
   )
+
+  // Start message and follow-up buttons (views: MCP data in design-system templates, no AI; prompts: AI)
+  const views = useAgentViews({
+    agentId: agent.id,
+    startView: agent.startView,
+    chatKey,
+    messages,
+    setMessages,
+    busy,
+    send,
+  })
+
+  // The logged-in user's name, for the welcome line (falls back to the email's first part)
+  const { data: session } = useSession()
+  const userName = session?.user?.name ?? session?.user?.email?.split('@')[0] ?? null
+
+  // Welcome line (with the start view's cards) first, then the conversation; a question counts as answered once a later user message exists.
+  const shownMessages = useMemo<Message[]>(() => {
+    const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
+    const list: Message[] = [
+      { role: 'assistant', content: welcomeText(agent, userName), cards: views.startView ? viewCards(views.startView) : undefined },
+      ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
+    ]
+    if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
+    return list
+  }, [messages, agent, userName, views.startView, error])
+
+  // Auto-scroll only the chat message pane.
+  useEffect(() => {
+    const messagePane = messagesScrollRef.current
+    if (!messagePane) return
+    requestAnimationFrame(() => {
+      messagePane.scrollTo({ top: messagePane.scrollHeight, behavior: 'smooth' })
+    })
+  }, [shownMessages])
 
   // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
   // Type and size are checked here only for quick feedback; the server checks them again.
@@ -431,7 +436,7 @@ export function AiChat() {
             <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-4 py-4'>
               <MessageList
                 messages={shownMessages}
-                loading={status === 'submitted'}
+                loading={status === 'submitted' || views.loading}
                 tool='chat'
                 onImageClick={() => { }}
                 onSelectPrompt={(prompt) => send(prompt)}
@@ -441,16 +446,8 @@ export function AiChat() {
                 onNewChat={resetChat}
                 messagesEndRef={messagesEndRef}
               />
-              {/* Follow-up buttons under the latest answer; a click sends the question */}
-              {suggestions.length > 0 && (
-                <div className='mt-2 flex flex-wrap gap-2' aria-label='Suggested follow-up questions'>
-                  {suggestions.map((q) => (
-                    <Button key={q} variant='outline' size='sm' className='h-auto whitespace-normal text-left' onClick={() => send(q)}>
-                      {q}
-                    </Button>
-                  ))}
-                </div>
-              )}
+              {/* Follow-up buttons under the latest answer */}
+              <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
             </div>
 
             <div className='p-4 border-t border-border bg-background'>
