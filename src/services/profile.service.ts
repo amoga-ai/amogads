@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
-import { stringToUuid } from '@/lib/auth'
+import { stringToUuid } from '@/lib/uuid'
 
 export interface Profile {
   id: string

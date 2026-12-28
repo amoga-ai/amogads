@@ -80,7 +80,7 @@ function QueryProviderWrapper({ children }: { children: React.ReactNode }) {
 }
 
 import { SessionProvider, useSession } from 'next-auth/react'
-import { stringToUuid } from '@/lib/auth'
+import { stringToUuid } from '@/lib/uuid'
 
 function NextAuthSync() {
   const { data: session, status } = useSession()

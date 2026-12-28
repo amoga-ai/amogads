@@ -1,24 +1,11 @@
+// NextAuth config (server only); the id helper now lives in uuid.ts so browser code doesn't pull in this file
 import { NextAuthOptions } from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
-import crypto from 'crypto'
+import { getSupabaseAdmin } from '@/lib/supabase/admin'
+import { stringToUuid } from '@/lib/uuid'
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
-const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || ''
-
-/**
- * Converts any string (like a Google numeric ID or email) into a deterministic, valid UUID string.
- * Leaves string untouched if it is already a valid UUID v4 format.
- */
-export function stringToUuid(str: string): string {
-  if (!str) return crypto.randomUUID()
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-  if (uuidRegex.test(str)) {
-    return str
-  }
-  const hash = crypto.createHash('md5').update(str).digest('hex')
-  return `${hash.substring(0, 8)}-${hash.substring(8, 12)}-4${hash.substring(13, 16)}-a${hash.substring(17, 20)}-${hash.substring(20, 32)}`
-}
+// Kept so server files that import stringToUuid from '@/lib/auth' still work
+export { stringToUuid }
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -39,7 +26,7 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60, // 30 days
-  }, 
+  },
   callbacks: {
     async redirect({ url, baseUrl }) {
       let effectiveBaseUrl = baseUrl
@@ -72,51 +59,38 @@ export const authOptions: NextAuthOptions = {
       else if (new URL(url).origin === effectiveBaseUrl || new URL(url).origin === baseUrl) return url
       return effectiveBaseUrl
     },
+    // Creates or updates the user's profile on the server (service role); login still works if this fails
     async signIn({ user }) {
       if (!user.email) return false
+      const email = user.email.toLowerCase()
+      const supabase = getSupabaseAdmin()
+      if (!supabase) return true
 
       try {
-        if (SUPABASE_URL && SUPABASE_KEY) {
-          const supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_KEY)
-          const fallbackUuid = stringToUuid(user.id || user.email)
+        // Newest profile with this email (keeps the existing id if there is one)
+        const { data: found, error: findError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('email', email)
+          .order('updated_at', { ascending: false, nullsFirst: false })
+          .limit(1)
+        if (findError) throw findError
 
-          // Check if profile exists by email first (to preserve existing UUID) or by ID
-          const { data: existingProfile } = await supabase
-            .from('profiles')
-            .select('id, auth_user_id')
-            .eq('email', user.email.toLowerCase())
-            .maybeSingle()
+        const existingId = found?.[0]?.id as string | undefined
+        const profileId = existingId ?? stringToUuid(user.id || email)
+        const now = new Date().toISOString()
+        const name = user.name || email.split('@')[0]
+        const avatar = user.image || null
 
-          const profileId = existingProfile?.id || fallbackUuid
+        const { error: saveError } = existingId
+          ? await supabase.from('profiles').update({ name, avatar, email, updated_at: now }).eq('id', existingId)
+          : await supabase.from('profiles').insert({ id: profileId, auth_user_id: profileId, name, avatar, email, updated_at: now })
+        if (saveError) throw saveError
 
-          const profileData: any = {
-            id: profileId,
-            name: user.name || user.email.split('@')[0],
-            email: user.email.toLowerCase(),
-            avatar: user.image || null,
-            updated_at: new Date().toISOString(),
-          }
-
-          profileData.auth_user_id = existingProfile?.auth_user_id || profileId
-
-          if (existingProfile) {
-            await supabase
-              .from('profiles')
-              .update(profileData)
-              .eq('id', existingProfile.id)
-          } else {
-            await supabase
-              .from('profiles')
-              .insert(profileData)
-          }
-
-          // Attach canonical valid UUID to user object
-          user.id = profileId
-        }
+        user.id = profileId
       } catch (err) {
-        console.error('[NextAuth] Error syncing user to profiles table:', err)
+        console.error('[NextAuth] Profile sync failed:', err instanceof Error ? err.message : err)
       }
-
       return true
     },
     async jwt({ token, user }) {
@@ -133,8 +107,8 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         const canonicalId = stringToUuid((token.id || token.sub || session.user.email) as string)
-        ;(session.user as any).id = canonicalId
-        ;(session.user as any).picture = token.picture || token.image
+          ; (session.user as any).id = canonicalId
+          ; (session.user as any).picture = token.picture || token.image
       }
       return session
     },

@@ -3,7 +3,7 @@ import { createQuery } from '../../shared/api/queryBuilder'
 import { Contact } from './contacts.types'
 import { mapToContact } from './contacts.mapper'
 import { triggerContactAlert } from '@/services/db-alert.service'
-import { stringToUuid } from '@/lib/auth'
+import { stringToUuid } from '@/lib/uuid'
 
 /**
  * Fetch all contacts for a specific owner/user.

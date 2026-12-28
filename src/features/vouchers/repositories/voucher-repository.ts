@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/stores/auth-store'
-import { stringToUuid } from '@/lib/auth'
+import { stringToUuid } from '@/lib/uuid'
 
 export interface VoucherRecord {
   id: string

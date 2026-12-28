@@ -2,7 +2,7 @@ import { apiClient } from '../../shared/api/apiClient'
 import { createQuery } from '../../shared/api/queryBuilder'
 import { Conversation, Profile, Message } from '../types/chat.types'
 import { createMessage } from './messages.api'
-import { stringToUuid } from '@/lib/auth'
+import { stringToUuid } from '@/lib/uuid'
 
 /**
  * Fetch all conversations for a specific user.
