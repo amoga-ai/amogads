@@ -64,7 +64,8 @@
     "typecheck": "tsc --noEmit",
     "test:json-render": "node scripts/check-json-render-registry.mjs",
     "consumers:status": "node scripts/track-consumers.mjs",
-    "consumers:upgrade": "node scripts/upgrade-consumers.mjs"
+    "consumers:upgrade": "node scripts/upgrade-consumers.mjs",
+    "agents:settings": "tsx scripts/agent-settings-reference.ts"
   },
   "peerDependencies": {
     "next": "^14.0.0 || ^15.0.0 || ^16.0.0",
@@ -272,6 +273,7 @@
     "prettier-plugin-tailwindcss": "^0.7.2",
     "sass-embedded": "^1.100.0",
     "tsup": "^8.5.1",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.58.2"
   }

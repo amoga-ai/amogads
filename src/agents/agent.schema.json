@@ -1,0 +1,1318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,48}$",
+          "description": "Unique agent id (lowercase, dashes); also its page URL /<id>."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name."
+        },
+        "description": {
+          "default": "",
+          "description": "Short description shown in agent lists.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Settings version, e.g. 1.0.0."
+        },
+        "status": {
+          "default": "enabled",
+          "description": "enabled = works; disabled = hidden and refused; maintenance = shown but refuses with a message.",
+          "type": "string",
+          "enum": [
+            "enabled",
+            "disabled",
+            "maintenance"
+          ]
+        },
+        "chat": {
+          "type": "object",
+          "properties": {
+            "welcome": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "First message in the chat. {agentName} = agent name, {userName} = logged-in user's first name."
+            },
+            "placeholder": {
+              "description": "Hint text in the message box.",
+              "type": "string",
+              "maxLength": 120
+            },
+            "input": {
+              "default": "text",
+              "description": "text = typed questions; file = the chat starts with a file upload.",
+              "type": "string",
+              "enum": [
+                "text",
+                "file"
+              ]
+            },
+            "accept": {
+              "default": [],
+              "description": "Allowed file types for input \"file\", e.g. [\".pdf\"].",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]+$"
+              }
+            },
+            "presets": {
+              "default": [],
+              "description": "Fixed message buttons (up to 6).",
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "Button text."
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Message sent when the button is clicked."
+                  }
+                },
+                "required": [
+                  "label",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "suggestions": {
+              "default": {
+                "enabled": false,
+                "count": 3
+              },
+              "description": "AI follow-up suggestion buttons (internal AI agents only).",
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Show AI follow-up question buttons under the latest answer.",
+                  "type": "boolean"
+                },
+                "count": {
+                  "default": 3,
+                  "description": "How many follow-up buttons.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "welcome"
+          ],
+          "additionalProperties": false,
+          "description": "Chat texts, input type, preset and suggestion buttons."
+        },
+        "ui": {
+          "default": {
+            "mode": "fixed",
+            "templates": [],
+            "aiComponents": []
+          },
+          "description": "How answers are drawn: fixed templates, AI-built visuals, or both.",
+          "type": "object",
+          "properties": {
+            "mode": {
+              "default": "fixed",
+              "description": "fixed = design-system templates only; ai = AI builds charts/tables from aiComponents; both = templates + AI.",
+              "type": "string",
+              "enum": [
+                "fixed",
+                "ai",
+                "both"
+              ]
+            },
+            "templates": {
+              "default": [],
+              "description": "Design-system templates the agent may show (agent-ui-templates names).",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,40}$"
+              }
+            },
+            "aiComponents": {
+              "default": [],
+              "description": "Components the AI may use for visual answers, e.g. Table, BarChart, PieChart.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z0-9]{1,40}$"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "layout": {
+          "default": {
+            "showAgentSwitcher": false,
+            "showInSidebar": false
+          },
+          "description": "Where the agent appears in the app.",
+          "type": "object",
+          "properties": {
+            "showAgentSwitcher": {
+              "default": false,
+              "description": "Show the agent switcher on the agent's own page.",
+              "type": "boolean"
+            },
+            "showInSidebar": {
+              "default": false,
+              "description": "List the agent in the app's left menu (needs channels.link).",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "channels": {
+          "default": {
+            "web": true,
+            "link": false,
+            "api": false,
+            "slack": false,
+            "telegram": false
+          },
+          "description": "Where the agent can be used.",
+          "type": "object",
+          "properties": {
+            "web": {
+              "default": true,
+              "description": "Available in AI Chat (the app chat page with the agent selector).",
+              "type": "boolean"
+            },
+            "link": {
+              "default": false,
+              "description": "Has its own page at /<agent id> (needed for showInSidebar).",
+              "type": "boolean"
+            },
+            "api": {
+              "default": false,
+              "description": "Callable through the agent API.",
+              "type": "boolean"
+            },
+            "slack": {
+              "default": false,
+              "description": "Available in Slack.",
+              "type": "boolean"
+            },
+            "telegram": {
+              "default": false,
+              "description": "Available in Telegram.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "default": {
+            "maxRunMinutes": 10,
+            "waitForUserHours": 24,
+            "maxFileMb": 20
+          },
+          "description": "Time and size limits.",
+          "type": "object",
+          "properties": {
+            "maxRunMinutes": {
+              "default": 10,
+              "description": "Longest a single run may take, in minutes.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            "waitForUserHours": {
+              "default": 24,
+              "description": "How long a run waits for a user reply/approval, in hours.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720
+            },
+            "maxFileMb": {
+              "default": 20,
+              "description": "Largest upload, in MB (0 = no uploads).",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "env": {
+          "default": [],
+          "description": "Env names the agent needs (names only, never values); requests are refused (503) while one is not set.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          }
+        },
+        "type": {
+          "type": "string",
+          "const": "internal",
+          "description": "internal = code in src/agents/<id>; external = a remote AG-UI agent."
+        },
+        "internal": {
+          "type": "object",
+          "properties": {
+            "workflow": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Server code registered for this agent (its workflow name)."
+            }
+          },
+          "required": [
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "description": "Which server code runs the agent."
+        },
+        "ai": {
+          "default": {
+            "mode": "none",
+            "parallelToolCalls": false,
+            "maxSteps": 10,
+            "timeZone": "UTC"
+          },
+          "description": "AI model settings.",
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "none",
+                "model"
+              ],
+              "description": "none = fixed steps, no AI; model = an AI model answers."
+            },
+            "provider": {
+              "description": "AI provider (needs its API key in env, e.g. OPENROUTER_API_KEY).",
+              "type": "string",
+              "enum": [
+                "openrouter"
+              ]
+            },
+            "modelEnv": {
+              "description": "Env name holding the model name (overrides defaultModel when set).",
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "defaultModel": {
+              "description": "Model used when modelEnv is not set, e.g. qwen/qwen3.6-flash.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "prompt": {
+              "description": "System prompt file in the agent folder, e.g. prompts/system.md.",
+              "type": "string",
+              "pattern": "^prompts\\/[a-z0-9-]+\\.md$"
+            },
+            "parallelToolCalls": {
+              "default": false,
+              "description": "Let the model call several tools at once.",
+              "type": "boolean"
+            },
+            "maxSteps": {
+              "default": 10,
+              "description": "Most model steps (tool calls + answer) per question.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            },
+            "timeZone": {
+              "default": "UTC",
+              "description": "Time zone for \"today\" in the AI's instructions; match the store's data (e.g. UTC).",
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "default": [],
+          "description": "MCP servers (external APIs) the agent uses, with allowed tools.",
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,20}$",
+                "description": "Short server name; tools reach the AI as <name>_<tool>, e.g. woo_list_orders."
+              },
+              "urlEnv": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "Env name holding the MCP URL."
+              },
+              "tokenEnv": {
+                "description": "Env name holding the MCP bearer token.",
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "allow": {
+                "minItems": 1,
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "description": "MCP tools this agent may use (others are hidden from the AI and refused)."
+              },
+              "timeoutMs": {
+                "default": 30000,
+                "description": "Timeout per MCP call, in ms.",
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 120000
+              },
+              "maxResultKb": {
+                "default": 40,
+                "description": "Largest tool result sent to the AI, in KB; bigger lists are trimmed with a note to ask for less.",
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 500
+              }
+            },
+            "required": [
+              "name",
+              "urlEnv",
+              "allow"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skills": {
+          "default": [],
+          "description": "Skill folders under skills/<name>/SKILL.md (Agent Skills format).",
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        },
+        "scan": {
+          "description": "OCR settings for file agents that scan documents.",
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "docling"
+              ],
+              "description": "OCR reader."
+            },
+            "forceOcr": {
+              "default": true,
+              "description": "OCR every page, even pages with a text layer.",
+              "type": "boolean"
+            },
+            "languages": {
+              "default": [
+                "en"
+              ],
+              "description": "Document languages, e.g. [\"en\"].",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+              }
+            },
+            "preset": {
+              "description": "Reader preset name, if the reader has presets.",
+              "type": "string",
+              "pattern": "^[\\w.-]{1,64}$"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
+        },
+        "views": {
+          "default": [],
+          "description": "Preset buttons that show API data in design-system templates, no AI.",
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,40}$",
+                "description": "Unique view id, e.g. top-orders."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Button text that opens this view (also shown as the user's message)."
+              },
+              "sections": {
+                "minItems": 1,
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "Section title."
+                        },
+                        "subtitle": {
+                          "description": "Line under the title.",
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "kpi",
+                          "description": "Metric cards (template kpi-cards)."
+                        },
+                        "source": {
+                          "description": "Data source shared by the cards (a card can set its own).",
+                          "type": "object",
+                          "properties": {
+                            "server": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9]{1,20}$",
+                              "description": "MCP server name (one of mcp[].name)."
+                            },
+                            "tool": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                              "description": "Tool to call (must be in that server's allow list)."
+                            },
+                            "args": {
+                              "default": {},
+                              "description": "Tool arguments, e.g. { \"sort\": \"total\", \"limit\": 10 }.",
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "server",
+                            "tool"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "cards": {
+                          "minItems": 1,
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "description": "Card label, e.g. Pending."
+                              },
+                              "description": {
+                                "description": "Short text under the number, e.g. Awaiting payment.",
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "source": {
+                                "description": "This card's own data source (else the section's).",
+                                "type": "object",
+                                "properties": {
+                                  "server": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9]{1,20}$",
+                                    "description": "MCP server name (one of mcp[].name)."
+                                  },
+                                  "tool": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "Tool to call (must be in that server's allow list)."
+                                  },
+                                  "args": {
+                                    "default": {},
+                                    "description": "Tool arguments, e.g. { \"sort\": \"total\", \"limit\": 10 }.",
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": [
+                                        "string",
+                                        "number",
+                                        "boolean"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "server",
+                                  "tool"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "value": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$",
+                                "description": "Path to the number, e.g. statuses.slug=pending.total."
+                              },
+                              "format": {
+                                "default": "number",
+                                "description": "How to show the value.",
+                                "type": "string",
+                                "enum": [
+                                  "text",
+                                  "number",
+                                  "money",
+                                  "percent",
+                                  "date",
+                                  "datetime"
+                                ]
+                              },
+                              "prefix": {
+                                "description": "Text before the value, e.g. $.",
+                                "type": "string",
+                                "maxLength": 5
+                              },
+                              "note": {
+                                "description": "Path to an extra value shown after the description, e.g. a percent.",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$"
+                              },
+                              "noteFormat": {
+                                "default": "number",
+                                "description": "How to show the note value.",
+                                "type": "string",
+                                "enum": [
+                                  "text",
+                                  "number",
+                                  "money",
+                                  "percent",
+                                  "date",
+                                  "datetime"
+                                ]
+                              },
+                              "noteLabel": {
+                                "description": "Text after the note value, e.g. \" of total\".",
+                                "type": "string",
+                                "maxLength": 30
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The cards (1-8)."
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "kind",
+                        "cards"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "Section title."
+                        },
+                        "subtitle": {
+                          "description": "Line under the title.",
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "table",
+                          "description": "A table (template data-table)."
+                        },
+                        "source": {
+                          "type": "object",
+                          "properties": {
+                            "server": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9]{1,20}$",
+                              "description": "MCP server name (one of mcp[].name)."
+                            },
+                            "tool": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                              "description": "Tool to call (must be in that server's allow list)."
+                            },
+                            "args": {
+                              "default": {},
+                              "description": "Tool arguments, e.g. { \"sort\": \"total\", \"limit\": 10 }.",
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "server",
+                            "tool"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Data source."
+                        },
+                        "rows": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$",
+                          "description": "Path to the list in the result, e.g. items."
+                        },
+                        "limit": {
+                          "default": 10,
+                          "description": "Most rows shown.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50
+                        },
+                        "columns": {
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "description": "Column header."
+                              },
+                              "fields": {
+                                "minItems": 1,
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$"
+                                },
+                                "description": "Field path(s) per row; several are joined with a space (e.g. first + last name)."
+                              },
+                              "format": {
+                                "default": "text",
+                                "description": "How to show the value.",
+                                "type": "string",
+                                "enum": [
+                                  "text",
+                                  "number",
+                                  "money",
+                                  "percent",
+                                  "date",
+                                  "datetime"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "fields"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The columns (1-10)."
+                        },
+                        "caption": {
+                          "description": "Note under the table; {path} is filled from the result, e.g. \"From {ordersRead} paid orders\".",
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "emptyText": {
+                          "description": "Shown when there are no rows.",
+                          "type": "string",
+                          "maxLength": 160
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "kind",
+                        "source",
+                        "rows",
+                        "columns"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "Section title."
+                        },
+                        "subtitle": {
+                          "description": "Line under the title.",
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "chart",
+                          "description": "A bar chart (template bar-chart)."
+                        },
+                        "source": {
+                          "type": "object",
+                          "properties": {
+                            "server": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9]{1,20}$",
+                              "description": "MCP server name (one of mcp[].name)."
+                            },
+                            "tool": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                              "description": "Tool to call (must be in that server's allow list)."
+                            },
+                            "args": {
+                              "default": {},
+                              "description": "Tool arguments, e.g. { \"sort\": \"total\", \"limit\": 10 }.",
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "server",
+                            "tool"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Data source."
+                        },
+                        "rows": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$",
+                          "description": "Path to the list in the result, e.g. statuses."
+                        },
+                        "category": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$",
+                          "description": "Field holding each bar's name."
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?(\\.[A-Za-z0-9_]+(=[A-Za-z0-9_-]+)?)*$",
+                          "description": "Field holding each bar's number."
+                        },
+                        "valueLabel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "description": "Name of the value, e.g. Orders."
+                        },
+                        "skipZero": {
+                          "default": true,
+                          "description": "Leave out bars with value 0.",
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "default": 10,
+                          "description": "Most bars shown.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "emptyText": {
+                          "description": "Shown when there is no data.",
+                          "type": "string",
+                          "maxLength": 160
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "kind",
+                        "source",
+                        "rows",
+                        "category",
+                        "value",
+                        "valueLabel"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "description": "What the view shows, in order: kpi, table or chart sections (1-6)."
+              },
+              "followUps": {
+                "default": [],
+                "description": "Buttons shown under the view (up to 4).",
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "description": "Button text."
+                    },
+                    "view": {
+                      "description": "View to show (API data + template, no AI). Set view or prompt.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+                    },
+                    "prompt": {
+                      "description": "Question sent to the AI. Set view or prompt.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "sections"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "startView": {
+          "description": "View shown automatically when a chat opens (the start message); one of views[].id.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,40}$"
+        },
+        "envMap": {
+          "default": {},
+          "description": "Where keys come from, per item (\"ai\" = AI key and model env; \"mcp.<name>\" = that MCP's URL and token): app = shared env (e.g. WOO_MCP_URL); agent = the agent's own (e.g. COMMERCE_ANALYST__WOO_MCP_URL, else the shared one). Missing = app.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^(ai|mcp\\.[a-z][a-z0-9]{1,20})$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "app",
+              "agent"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "chat",
+        "type",
+        "internal"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,48}$",
+          "description": "Unique agent id (lowercase, dashes); also its page URL /<id>."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name."
+        },
+        "description": {
+          "default": "",
+          "description": "Short description shown in agent lists.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Settings version, e.g. 1.0.0."
+        },
+        "status": {
+          "default": "enabled",
+          "description": "enabled = works; disabled = hidden and refused; maintenance = shown but refuses with a message.",
+          "type": "string",
+          "enum": [
+            "enabled",
+            "disabled",
+            "maintenance"
+          ]
+        },
+        "chat": {
+          "type": "object",
+          "properties": {
+            "welcome": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "First message in the chat. {agentName} = agent name, {userName} = logged-in user's first name."
+            },
+            "placeholder": {
+              "description": "Hint text in the message box.",
+              "type": "string",
+              "maxLength": 120
+            },
+            "input": {
+              "default": "text",
+              "description": "text = typed questions; file = the chat starts with a file upload.",
+              "type": "string",
+              "enum": [
+                "text",
+                "file"
+              ]
+            },
+            "accept": {
+              "default": [],
+              "description": "Allowed file types for input \"file\", e.g. [\".pdf\"].",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]+$"
+              }
+            },
+            "presets": {
+              "default": [],
+              "description": "Fixed message buttons (up to 6).",
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "Button text."
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Message sent when the button is clicked."
+                  }
+                },
+                "required": [
+                  "label",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "suggestions": {
+              "default": {
+                "enabled": false,
+                "count": 3
+              },
+              "description": "AI follow-up suggestion buttons (internal AI agents only).",
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Show AI follow-up question buttons under the latest answer.",
+                  "type": "boolean"
+                },
+                "count": {
+                  "default": 3,
+                  "description": "How many follow-up buttons.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "welcome"
+          ],
+          "additionalProperties": false,
+          "description": "Chat texts, input type, preset and suggestion buttons."
+        },
+        "ui": {
+          "default": {
+            "mode": "fixed",
+            "templates": [],
+            "aiComponents": []
+          },
+          "description": "How answers are drawn: fixed templates, AI-built visuals, or both.",
+          "type": "object",
+          "properties": {
+            "mode": {
+              "default": "fixed",
+              "description": "fixed = design-system templates only; ai = AI builds charts/tables from aiComponents; both = templates + AI.",
+              "type": "string",
+              "enum": [
+                "fixed",
+                "ai",
+                "both"
+              ]
+            },
+            "templates": {
+              "default": [],
+              "description": "Design-system templates the agent may show (agent-ui-templates names).",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,40}$"
+              }
+            },
+            "aiComponents": {
+              "default": [],
+              "description": "Components the AI may use for visual answers, e.g. Table, BarChart, PieChart.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z0-9]{1,40}$"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "layout": {
+          "default": {
+            "showAgentSwitcher": false,
+            "showInSidebar": false
+          },
+          "description": "Where the agent appears in the app.",
+          "type": "object",
+          "properties": {
+            "showAgentSwitcher": {
+              "default": false,
+              "description": "Show the agent switcher on the agent's own page.",
+              "type": "boolean"
+            },
+            "showInSidebar": {
+              "default": false,
+              "description": "List the agent in the app's left menu (needs channels.link).",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "channels": {
+          "default": {
+            "web": true,
+            "link": false,
+            "api": false,
+            "slack": false,
+            "telegram": false
+          },
+          "description": "Where the agent can be used.",
+          "type": "object",
+          "properties": {
+            "web": {
+              "default": true,
+              "description": "Available in AI Chat (the app chat page with the agent selector).",
+              "type": "boolean"
+            },
+            "link": {
+              "default": false,
+              "description": "Has its own page at /<agent id> (needed for showInSidebar).",
+              "type": "boolean"
+            },
+            "api": {
+              "default": false,
+              "description": "Callable through the agent API.",
+              "type": "boolean"
+            },
+            "slack": {
+              "default": false,
+              "description": "Available in Slack.",
+              "type": "boolean"
+            },
+            "telegram": {
+              "default": false,
+              "description": "Available in Telegram.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "default": {
+            "maxRunMinutes": 10,
+            "waitForUserHours": 24,
+            "maxFileMb": 20
+          },
+          "description": "Time and size limits.",
+          "type": "object",
+          "properties": {
+            "maxRunMinutes": {
+              "default": 10,
+              "description": "Longest a single run may take, in minutes.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            "waitForUserHours": {
+              "default": 24,
+              "description": "How long a run waits for a user reply/approval, in hours.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720
+            },
+            "maxFileMb": {
+              "default": 20,
+              "description": "Largest upload, in MB (0 = no uploads).",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "env": {
+          "default": [],
+          "description": "Env names the agent needs (names only, never values); requests are refused (503) while one is not set.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          }
+        },
+        "type": {
+          "type": "string",
+          "const": "external",
+          "description": "internal = code in src/agents/<id>; external = a remote AG-UI agent."
+        },
+        "external": {
+          "type": "object",
+          "properties": {
+            "protocol": {
+              "type": "string",
+              "const": "agui",
+              "description": "Protocol of the remote agent."
+            },
+            "urlEnv": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$",
+              "description": "Env name holding the remote agent URL."
+            },
+            "auth": {
+              "default": {
+                "type": "none"
+              },
+              "description": "Sign-in to the remote agent.",
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "basic",
+                    "bearer"
+                  ],
+                  "description": "How to sign in to the remote agent."
+                },
+                "userEnv": {
+                  "description": "Env name of the user (basic auth).",
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "passwordEnv": {
+                  "description": "Env name of the password (basic auth).",
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "tokenEnv": {
+                  "description": "Env name of the token (bearer auth).",
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "protocol",
+            "urlEnv"
+          ],
+          "additionalProperties": false,
+          "description": "Remote agent connection."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "chat",
+        "type",
+        "external"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
