@@ -6,7 +6,16 @@ import { useChat } from '@ai-sdk/react'
 import { toast } from 'sonner'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai'
 import { WorkflowChatTransport } from '@ai-sdk/workflow/client'
-import { AppHeader } from '@/components/layout/app-header'
+import { MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react'
+import { Button } from '@/design-system/components/ui/button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/design-system/components/ui/dropdown-menu'
+import { SidebarTrigger } from '@/design-system/components/ui/sidebar'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
 import { AGENT_CARDS } from '@/agents/cards'
@@ -61,6 +70,40 @@ function isSpec(value: unknown): value is { root: string; elements: Record<strin
     if (!value || typeof value !== 'object') return false
     const v = value as { root?: unknown; elements?: unknown }
     return typeof v.root === 'string' && !!v.elements && typeof v.elements === 'object'
+}
+
+// Chat top bar (same height as the workspace tab bar, so both sit in one row): the sidebar menu button on phones,
+// the agent's name, and the chat's ⋯ menu. Share, Rename and Delete are UI only for now.
+function ChatTopBar({ title, className = '' }: { title: string; className?: string }) {
+    const soon = (action: string) => () => toast.info(`${action} is coming soon.`)
+    return (
+        <div className={`h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 sm:px-4 ${className}`}>
+            <SidebarTrigger className='-ml-1 size-8 md:hidden' />
+            <h1 className='min-w-0 flex-1 truncate text-sm font-semibold sm:text-base'>{title}</h1>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant='ghost' size='icon' className='size-8' aria-label='Chat options' title='Chat options'>
+                        <MoreHorizontal className='size-4' />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-40'>
+                    <DropdownMenuItem onSelect={soon('Share')}>
+                        <Share2 className='size-4' />
+                        Share
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={soon('Rename')}>
+                        <Pencil className='size-4' />
+                        Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={soon('Delete')} className='text-destructive focus:text-destructive'>
+                        <Trash2 className='size-4' />
+                        Delete
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
 }
 
 // Turns a useChat message into the Message shape MessageList shows, with the agent's question, tool results and PDF card.
@@ -497,9 +540,11 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
 
     return (
         <>
-            <AppHeader title={agent.name} />
+            {/* No page-wide header: the chat and the workspace each have their own top bar, in one row */}
             <Main fixed className='p-0'>
                 <div className='flex min-h-0 flex-1 w-full overflow-hidden flex-col lg:flex-row'>
+                    {/* Phones: one top bar for the page (menu button, name, ⋯), always visible above the Chat | Artifact tabs */}
+                    <ChatTopBar title={agent.name} className='flex lg:hidden' />
                     {/* Mobile tabs: switch between the chat and the workspace */}
                     {hasArtifact && (
                         <div className='flex lg:hidden border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
@@ -525,6 +570,8 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                     <div
                         className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
                             } ${chatPaneDisplay}`}>
+                        {/* Desktop: the chat column's own top bar, level with the workspace tab bar */}
+                        <ChatTopBar title={agent.name} className='hidden lg:flex' />
                         <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-4'>
                             {/* Link cards inside messages open their workspace tab */}
                             <WorkspaceLinkProvider value={openLinkedTab}>
