@@ -237,16 +237,11 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         return () => observer.disconnect()
     }, [paneKey])
 
-    // Desktop layout and the remembered workspace width (read when the workspace opens; saved after each resize)
+    // Desktop layout; the workspace width is saved after each resize (and read once each time the workspace opens)
     const isDesktop = useIsDesktop()
-    const workspaceSize = useRef(50)
-    useEffect(() => {
-        workspaceSize.current = readWorkspaceSize()
-    }, [])
     const saveWorkspaceSize = useCallback((layout: Record<string, number>) => {
         const size = layout.workspace
         if (typeof size !== 'number' || layout.chat === undefined) return
-        workspaceSize.current = size
         try {
             window.localStorage.setItem(WORKSPACE_SIZE_KEY, String(Math.round(size)))
         } catch {
@@ -579,6 +574,9 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         }
     }
 
+    // The workspace's starting width: read once when it opens and kept fixed while open (a changing default would loop the layout)
+    const workspaceDefaultSize = useMemo(() => `${hasArtifact ? readWorkspaceSize() : 50}%`, [hasArtifact])
+
     // Desktop: the chat is hidden only while the workspace is expanded; phones show the chat or the workspace
     const showChat = isDesktop ? !(hasArtifact && workspace.expanded) : !hasArtifact || activeMobileTab === 'chat'
 
@@ -694,7 +692,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                         {hasArtifact && (
                             <ResizablePanel
                                 id='workspace'
-                                defaultSize={`${workspaceSize.current}%`}
+                                defaultSize={workspaceDefaultSize}
                                 minSize={`${MIN_PANE_PERCENT}%`}
                                 className='flex min-h-0 flex-col'
                             >
