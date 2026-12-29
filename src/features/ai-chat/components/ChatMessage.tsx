@@ -1,4 +1,4 @@
-// ChatMessage.tsx: One chat message: avatar, tool result cards, text, agent questions, the PDF to Doc card and web sources.
+// ChatMessage.tsx: One chat message: header row (avatar, name, time), tool result cards, AI charts, text, agent questions, agent cards and web sources.
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Bot, User, Sparkles } from 'lucide-react'
@@ -9,7 +9,18 @@ import { Button } from '@/design-system/components/ui/button'
 import { PlaygroundRenderer } from '@/lib/render/renderer'
 import { toolResultSpec } from '../json-render/tool-result-spec'
 
+// Card type drawn above the answer text: AI charts appear first and the text fills in below them (no jump)
 const ABOVE_TEXT_CARD = 'data-ai-ui'
+
+// Header time: "2:14 AM" today, "Dec 28, 2:14 AM" on other days (user's locale)
+function formatMessageTime(ms: number): string {
+  const d = new Date(ms)
+  const today = d.toDateString() === new Date().toDateString()
+  return new Intl.DateTimeFormat(
+    undefined,
+    today ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+  ).format(d)
+}
 
 interface ChatMessageProps {
   message: Message
@@ -48,27 +59,31 @@ export function ChatMessage({
       })
 
   return (
-    <div className='flex w-full gap-3 flex-row justify-start'>
-      {/* Avatar */}
-      <div
-        className={`flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full border shadow-sm ${isUser
-          ? 'bg-primary text-primary-foreground border-primary/20'
-          : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'
-          }`}
-      >
-        {isUser ? (
-          <User className='w-4 h-4' />
-        ) : (
-          <Bot className='w-4 h-4' />
+    // Telegram style on all screens: header row (avatar + name left, time right), message blocks below at full width
+    <div className='flex w-full flex-col gap-1.5'>
+      {/* Header row */}
+      <div className='flex w-full items-center gap-2'>
+        <div
+          className={`flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-full border shadow-sm ${isUser
+            ? 'bg-primary text-primary-foreground border-primary/20'
+            : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'
+            }`}
+        >
+          {isUser ? <User className='w-3.5 h-3.5' /> : <Bot className='w-3.5 h-3.5' />}
+        </div>
+        <span className='text-xs font-bold text-muted-foreground/80'>{isUser ? 'You' : 'AI Assistant'}</span>
+        {message.createdAt !== undefined && (
+          <time
+            className='ml-auto text-[11px] text-muted-foreground tabular-nums'
+            dateTime={new Date(message.createdAt).toISOString()}
+          >
+            {formatMessageTime(message.createdAt)}
+          </time>
         )}
       </div>
 
-      {/* Bubble Container */}
-      <div className='flex flex-col max-w-[85%] sm:max-w-[78%] gap-1 items-start'>
-        {/* Author Label */}
-        <span className='text-[10px] font-bold text-muted-foreground/80 px-1 text-left'>
-          {isUser ? 'You' : 'AI Assistant'}
-        </span>
+      {/* Message blocks: full width; min-w-0 lets wide tables scroll inside */}
+      <div className='flex flex-col w-full min-w-0 gap-1 items-start'>
         {/* Agent tool results as design-system cards (tables, number tiles) */}
         {!isUser &&
           message.tools?.map((tool) => {
@@ -106,10 +121,11 @@ export function ChatMessage({
             ) : null
           })}
 
+        {/* AI charts: above the answer text */}
         {renderCards(true)}
 
         {/* Text/Markdown Content - No background same as chats */}
-        <div className='px-1 py-0.5 text-sm sm:text-base text-foreground'>
+        <div className='w-full px-1 py-0.5 text-sm sm:text-base text-foreground'>
           {isUser ? (
             <div className='whitespace-pre-wrap leading-relaxed'>{message.content}</div>
           ) : (
@@ -161,6 +177,7 @@ export function ChatMessage({
           )}
         </div>
 
+        {/* Other agent cards (PDF card, start views…): below the text, as before */}
         {renderCards(false)}
 
         {/* Resources attached to assistant message */}

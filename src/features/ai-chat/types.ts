@@ -32,6 +32,7 @@ export type Message = {
   approval?: AgentApproval
   tools?: AgentToolResult[]
   cards?: AgentCardPart[]
+  createdAt?: number
 }
 
 export interface SpeechRecognitionEvent {
@@ -60,4 +61,20 @@ declare global {
     SpeechRecognition: new () => SpeechRecognition
     webkitSpeechRecognition: new () => SpeechRecognition
   }
+}
+
+// Message time: the stored metadata.createdAt if present, else the first time this page saw the message
+const firstSeen = new Map<string, number>()
+export function messageTime(id: string, metadata?: unknown): number {
+  const stored = (metadata as { createdAt?: unknown } | undefined)?.createdAt
+  if (typeof stored === 'number' || typeof stored === 'string') {
+    const t = new Date(stored).getTime()
+    if (!Number.isNaN(t)) return t
+  }
+  let t = firstSeen.get(id)
+  if (t === undefined) {
+    t = Date.now()
+    firstSeen.set(id, t)
+  }
+  return t
 }

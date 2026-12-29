@@ -179,22 +179,22 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
     Card: ({ props, children }) => {
       const maxWidthClass =
         props.maxWidth === "sm"
-          ? "max-w-xs sm:min-w-[280px]"
+          ? "w-full sm:w-auto sm:max-w-xs sm:min-w-[280px]"
           : props.maxWidth === "md"
-            ? "max-w-sm sm:min-w-[320px]"
+            ? "w-full sm:w-auto sm:max-w-sm sm:min-w-[320px]"
             : props.maxWidth === "lg"
-              ? "max-w-lg sm:min-w-[440px]"
+              ? "w-full sm:w-auto sm:max-w-lg sm:min-w-[440px]"
               : "w-full";
       const centeredClass = props.centered ? "mx-auto" : "";
 
       return (
         <div
-          className={`border border-border rounded-xl p-5 bg-card text-card-foreground shadow-sm overflow-hidden h-full flex flex-col ${maxWidthClass} ${centeredClass}`}
+          className={`border border-border rounded-xl p-3 sm:p-5 bg-card text-card-foreground shadow-sm overflow-hidden h-full flex flex-col ${maxWidthClass} ${centeredClass}`}
         >
           {(props.title || props.description) && (
-            <div className="mb-4">
+            <div className="mb-3 sm:mb-4">
               {props.title && (
-                <h3 className="font-semibold text-lg tracking-tight">
+                <h3 className="font-semibold text-base sm:text-lg tracking-tight">
                   {props.title}
                 </h3>
               )}
@@ -448,7 +448,7 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
                 key={i}
                 className="basis-3/4 md:basis-1/2 lg:basis-1/3"
               >
-                <div className="border border-border rounded-lg p-4 bg-card h-full">
+                <div className="border border-border rounded-lg p-3 sm:p-4 bg-card h-full"> 
                   {item.title && (
                     <h4 className="font-semibold text-sm mb-1">{item.title}</h4>
                   )}
@@ -861,7 +861,7 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
         <div className="space-y-1">
           <div className="text-sm text-muted-foreground">{props.label}</div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-semibold tracking-tight tabular-nums">
+            <span className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums">
               {props.prefix}
               {props.value}
               {props.suffix}

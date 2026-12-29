@@ -28,6 +28,7 @@ import type {
     SpeechRecognitionEvent,
     SpeechRecognitionErrorEvent,
 } from '@/features/ai-chat/types'
+import { messageTime } from '@/features/ai-chat/types'
 
 // Adds the "link" channel header to every request this page makes to the agent (send, resume, upload)
 const linkFetch: typeof fetch = (input, init) => {
@@ -124,6 +125,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
         tools: tools.length ? tools : undefined,
         cards: allCards.length ? allCards : undefined,
+        createdAt: messageTime(m.id, m.metadata),
     }
 }
 
@@ -260,12 +262,12 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     const shownMessages = useMemo<Message[]>(() => {
         const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
         const list: Message[] = [
-            { role: 'assistant', content: welcomeText(agent, userName), cards: views.startCards ?? undefined },
+            { role: 'assistant', content: welcomeText(agent, userName), cards: views.startCards ?? undefined, createdAt: chatKey },
             ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
         ]
         if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
         return list
-    }, [messages, agent, userName, views.startCards, error])
+    }, [messages, agent, userName, views.startCards, error, chatKey])
 
     // Auto-scroll only the chat message pane.
     useEffect(() => {
@@ -459,7 +461,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                     <div
                         className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
                             } ${hasArtifact && activeMobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'}`}>
-                        <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-4 py-4'>
+                        <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-4'>
                             <MessageList
                                 messages={shownMessages}
                                 loading={status === 'submitted' || views.loading}
@@ -476,7 +478,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                             <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
                         </div>
 
-                        <div className='p-4 border-t border-border bg-background'>
+                        <div className='p-3 sm:p-4 border-t border-border bg-background'>
                             {upload && (
                                 <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
                                     <FileUploadProgress
