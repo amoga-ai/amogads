@@ -16,6 +16,7 @@ import {
     DropdownMenuTrigger,
 } from '@/design-system/components/ui/dropdown-menu'
 import { SidebarTrigger } from '@/design-system/components/ui/sidebar'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/design-system/components/ui/resizable'
 import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
 import { AGENT_CARDS } from '@/agents/cards'
@@ -70,6 +71,32 @@ function isSpec(value: unknown): value is { root: string; elements: Record<strin
     if (!value || typeof value !== 'object') return false
     const v = value as { root?: unknown; elements?: unknown }
     return typeof v.root === 'string' && !!v.elements && typeof v.elements === 'object'
+}
+
+// Desktop widths (lg, 1024px+): chat and workspace side by side with a resize bar; below that, one at a time
+const DESKTOP_QUERY = '(min-width: 1024px)'
+function useIsDesktop() {
+    const [desktop, setDesktop] = useState(false)
+    useEffect(() => {
+        const media = window.matchMedia(DESKTOP_QUERY)
+        const update = () => setDesktop(media.matches)
+        update()
+        media.addEventListener('change', update)
+        return () => media.removeEventListener('change', update)
+    }, [])
+    return desktop
+}
+
+// The workspace's width in % (desktop), remembered in this browser; each side keeps at least 30%
+const WORKSPACE_SIZE_KEY = 'amoga.chat.workspaceSize'
+const MIN_PANE_PERCENT = 30
+function readWorkspaceSize(): number {
+    try {
+        const saved = Number(window.localStorage.getItem(WORKSPACE_SIZE_KEY))
+        return saved >= MIN_PANE_PERCENT && saved <= 100 - MIN_PANE_PERCENT ? saved : 50
+    } catch {
+        return 50
+    }
 }
 
 // Chat top bar (same height as the workspace tab bar, so both sit in one row): the sidebar menu button on phones,
@@ -196,6 +223,8 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const messagesScrollRef = useRef<HTMLDivElement>(null)
 
+    // Changes whenever the message pane is mounted again (layout switch, expand/restore), so measuring and scrolling restart
+    const [paneKey, setPaneKey] = useState(0)
     // Width of the message pane's scrollbar (0 on phones), so the input area's right edge lines up with the cards
     const [scrollbarWidth, setScrollbarWidth] = useState(0)
     useEffect(() => {
@@ -206,6 +235,23 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         const observer = new ResizeObserver(update)
         observer.observe(pane)
         return () => observer.disconnect()
+    }, [paneKey])
+
+    // Desktop layout and the remembered workspace width (read when the workspace opens; saved after each resize)
+    const isDesktop = useIsDesktop()
+    const workspaceSize = useRef(50)
+    useEffect(() => {
+        workspaceSize.current = readWorkspaceSize()
+    }, [])
+    const saveWorkspaceSize = useCallback((layout: Record<string, number>) => {
+        const size = layout.workspace
+        if (typeof size !== 'number' || layout.chat === undefined) return
+        workspaceSize.current = size
+        try {
+            window.localStorage.setItem(WORKSPACE_SIZE_KEY, String(Math.round(size)))
+        } catch {
+            // storage unavailable (private mode): the width just isn't remembered
+        }
     }, [])
 
     const takesFile = agent.input === 'file'
@@ -353,7 +399,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         requestAnimationFrame(() => {
             messagePane.scrollTo({ top: messagePane.scrollHeight, behavior: 'smooth' })
         })
-    }, [shownMessages])
+    }, [shownMessages, paneKey])
 
     // Uploads a file straight to storage with a signed link from the agent's server, then starts the agent's run.
     // Type and size are checked here only for quick feedback; the server checks them again.
@@ -533,137 +579,158 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         }
     }
 
-    // Chat pane visibility: phones show the chat or the workspace; on desktop "expand" hides the chat
-    const chatPaneDisplay = !hasArtifact
-        ? 'flex'
-        : `${activeMobileTab === 'chat' ? 'flex' : 'hidden'} ${workspace.expanded ? 'lg:hidden' : 'lg:flex'}`
+    // Desktop: the chat is hidden only while the workspace is expanded; phones show the chat or the workspace
+    const showChat = isDesktop ? !(hasArtifact && workspace.expanded) : !hasArtifact || activeMobileTab === 'chat'
+
+    // A new pane mount (desktop/phone switch, expand/restore) restarts scrollbar measuring and auto-scroll
+    useEffect(() => {
+        if (showChat) setPaneKey((k) => k + 1)
+    }, [isDesktop, showChat])
+
+    // The chat column: its own top bar on desktop, the messages, then the input
+    const chatColumn = (
+        <div className={`flex h-full min-h-0 flex-col ${hasArtifact ? 'w-full' : 'mx-auto w-full max-w-3xl'}`}>
+            {/* Desktop: the chat column's own top bar, level with the workspace tab bar */}
+            {isDesktop && <ChatTopBar title={agent.name} className='flex' />}
+            <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-4'>
+                {/* Link cards inside messages open their workspace tab */}
+                <WorkspaceLinkProvider value={openLinkedTab}>
+                    <MessageList
+                        messages={routed.messages}
+                        loading={status === 'submitted' || views.loading}
+                        tool='chat'
+                        onImageClick={() => { }}
+                        onSelectPrompt={(prompt) => send(prompt)}
+                        onAnswer={answer}
+                        onOpenArtifact={openArtifact}
+                        onOpenFile={openFile}
+                        onNewChat={resetChat}
+                        messagesEndRef={messagesEndRef}
+                    />
+                </WorkspaceLinkProvider>
+                {/* Follow-up buttons under the latest answer */}
+                <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
+            </div>
+
+            {/* Input area: no divider line, same side margin as the messages */}
+            <div className='px-3 pb-3 pt-1 sm:px-4 sm:pb-4 bg-background' style={{ marginRight: scrollbarWidth }}>
+                {upload && (
+                    <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
+                        <FileUploadProgress
+                            fileName={upload.name}
+                            fileSize={upload.size}
+                            progress={upload.progress}
+                            status={upload.progress >= 100 ? 'completed' : 'uploading'}
+                            onCancel={() => uploadRef.current?.abort()}
+                        />
+                    </div>
+                )}
+                {/* No setAgentId: MessageInput hides the agent selector on agent pages */}
+                <MessageInput
+                    input={input}
+                    setInput={setInput}
+                    loading={busy}
+                    model=''
+                    setModel={() => { }}
+                    api='openrouter'
+                    setApi={() => { }}
+                    tool='chat'
+                    setTool={() => { }}
+                    isListening={isListening}
+                    isSpeechSupported={isSpeechSupported}
+                    showModelDropdown={showModelDropdown}
+                    setShowModelDropdown={setShowModelDropdown}
+                    showToolsDropdown={showToolsDropdown}
+                    setShowToolsDropdown={setShowToolsDropdown}
+                    showHistory={showHistory}
+                    setShowHistory={setShowHistory}
+                    onSend={() => send()}
+                    onVoiceToggle={toggleVoiceInput}
+                    onHistorySelect={() => setShowHistory(false)}
+                    onFileSelect={takesFile ? uploadFile : undefined}
+                    accept={takesFile ? agent.accept?.join(',') : undefined}
+                    onClearSources={() => { }}
+                    onNewChat={resetChat}
+                    inputRef={inputRef}
+                    agentId={agent.id}
+                    hideSelectors
+                    leftControls={
+                        <AgentModelPicker
+                            models={agent.models ?? []}
+                            value={modelChoice.choice}
+                            onChange={modelChoice.setChoice}
+                            locked={messages.length > 0}
+                        />
+                    }
+                    placeholder={
+                        busy
+                            ? inputHint ?? (takesFile ? 'Working on your file…' : 'Thinking...')
+                            : chatDocument
+                                ? 'Ask a question about the file…'
+                                : pendingTextQuestion
+                                    ? 'Type your answer...'
+                                    : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
+                    }
+                />
+            </div>
+        </div>
+    )
+
+    const workspacePanel = <ArtifactPanel workspace={workspace} onOpenFile={openFile} onClose={closeArtifact} />
 
     return (
         <>
             {/* No page-wide header: the chat and the workspace each have their own top bar, in one row */}
             <Main fixed className='p-0'>
-                <div className='flex min-h-0 flex-1 w-full overflow-hidden flex-col lg:flex-row'>
-                    {/* Phones: one top bar for the page (menu button, name, ⋯), always visible above the Chat | Artifact tabs */}
-                    <ChatTopBar title={agent.name} className='flex lg:hidden' />
-                    {/* Mobile tabs: switch between the chat and the workspace */}
-                    {hasArtifact && (
-                        <div className='flex lg:hidden border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
-                            {(['chat', 'artifact'] as const).map((tab) => (
-                                <button
-                                    key={tab}
-                                    onClick={() => setActiveMobileTab(tab)}
-                                    className={`flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all duration-200 capitalize ${activeMobileTab === tab
-                                        ? 'bg-muted text-primary shadow-sm border border-border'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                        }`}
-                                >
-                                    {tab}
-                                    {tab === 'artifact' && workspaceHasNew && (
-                                        <span className='ml-1.5 inline-block size-1.5 rounded-full bg-primary align-middle' aria-label='New result' />
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* Left panel: chat messages and input */}
-                    <div
-                        className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
-                            } ${chatPaneDisplay}`}>
-                        {/* Desktop: the chat column's own top bar, level with the workspace tab bar */}
-                        <ChatTopBar title={agent.name} className='hidden lg:flex' />
-                        <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-4'>
-                            {/* Link cards inside messages open their workspace tab */}
-                            <WorkspaceLinkProvider value={openLinkedTab}>
-                                <MessageList
-                                    messages={routed.messages}
-                                    loading={status === 'submitted' || views.loading}
-                                    tool='chat'
-                                    onImageClick={() => { }}
-                                    onSelectPrompt={(prompt) => send(prompt)}
-                                    onAnswer={answer}
-                                    onOpenArtifact={openArtifact}
-                                    onOpenFile={openFile}
-                                    onNewChat={resetChat}
-                                    messagesEndRef={messagesEndRef}
-                                />
-                            </WorkspaceLinkProvider>
-                            {/* Follow-up buttons under the latest answer */}
-                            <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
-                        </div>
-
-                        {/* Input area: no divider line, same side margin as the messages */}
-                        <div className='px-3 pb-3 pt-1 sm:px-4 sm:pb-4 bg-background' style={{ marginRight: scrollbarWidth }}>
-                            {upload && (
-                                <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
-                                    <FileUploadProgress
-                                        fileName={upload.name}
-                                        fileSize={upload.size}
-                                        progress={upload.progress}
-                                        status={upload.progress >= 100 ? 'completed' : 'uploading'}
-                                        onCancel={() => uploadRef.current?.abort()}
-                                    />
-                                </div>
-                            )}
-                            {/* No setAgentId: MessageInput hides the agent selector on agent pages */}
-                            <MessageInput
-                                input={input}
-                                setInput={setInput}
-                                loading={busy}
-                                model=''
-                                setModel={() => { }}
-                                api='openrouter'
-                                setApi={() => { }}
-                                tool='chat'
-                                setTool={() => { }}
-                                isListening={isListening}
-                                isSpeechSupported={isSpeechSupported}
-                                showModelDropdown={showModelDropdown}
-                                setShowModelDropdown={setShowModelDropdown}
-                                showToolsDropdown={showToolsDropdown}
-                                setShowToolsDropdown={setShowToolsDropdown}
-                                showHistory={showHistory}
-                                setShowHistory={setShowHistory}
-                                onSend={() => send()}
-                                onVoiceToggle={toggleVoiceInput}
-                                onHistorySelect={() => setShowHistory(false)}
-                                onFileSelect={takesFile ? uploadFile : undefined}
-                                accept={takesFile ? agent.accept?.join(',') : undefined}
-                                onClearSources={() => { }}
-                                onNewChat={resetChat}
-                                inputRef={inputRef}
-                                agentId={agent.id}
-                                hideSelectors
-                                leftControls={
-                                    <AgentModelPicker
-                                        models={agent.models ?? []}
-                                        value={modelChoice.choice}
-                                        onChange={modelChoice.setChoice}
-                                        locked={messages.length > 0}
-                                    />
-                                }
-                                placeholder={
-                                    busy
-                                        ? inputHint ?? (takesFile ? 'Working on your file…' : 'Thinking...')
-                                        : chatDocument
-                                            ? 'Ask a question about the file…'
-                                            : pendingTextQuestion
-                                                ? 'Type your answer...'
-                                                : agent.placeholder ?? (takesFile ? 'Attach a file with the paperclip' : `Message ${agent.name}...`)
-                                }
-                            />
-                        </div>
+                {isDesktop ? (
+                    // Desktop: chat and workspace side by side; drag the bar (or use the arrow keys) to resize, double-click to reset
+                    <ResizablePanelGroup direction='horizontal' className='min-h-0 flex-1' onLayoutChanged={saveWorkspaceSize}>
+                        {showChat && (
+                            <ResizablePanel id='chat' minSize={`${MIN_PANE_PERCENT}%`} className='flex min-h-0 flex-col'>
+                                {chatColumn}
+                            </ResizablePanel>
+                        )}
+                        {showChat && hasArtifact && <ResizableHandle withHandle aria-label='Resize chat and workspace' />}
+                        {hasArtifact && (
+                            <ResizablePanel
+                                id='workspace'
+                                defaultSize={`${workspaceSize.current}%`}
+                                minSize={`${MIN_PANE_PERCENT}%`}
+                                className='flex min-h-0 flex-col'
+                            >
+                                {workspacePanel}
+                            </ResizablePanel>
+                        )}
+                    </ResizablePanelGroup>
+                ) : (
+                    // Phones and tablets: one top bar, Chat | Artifact tabs, then one side at a time
+                    <div className='flex min-h-0 flex-1 w-full flex-col overflow-hidden'>
+                        <ChatTopBar title={agent.name} className='flex' />
+                        {hasArtifact && (
+                            <div className='flex border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
+                                {(['chat', 'artifact'] as const).map((tab) => (
+                                    <button
+                                        key={tab}
+                                        onClick={() => setActiveMobileTab(tab)}
+                                        className={`flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all duration-200 capitalize ${activeMobileTab === tab
+                                            ? 'bg-muted text-primary shadow-sm border border-border'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                    >
+                                        {tab}
+                                        {tab === 'artifact' && workspaceHasNew && (
+                                            <span className='ml-1.5 inline-block size-1.5 rounded-full bg-primary align-middle' aria-label='New result' />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        <div className={`min-h-0 flex-1 ${showChat ? 'flex flex-col' : 'hidden'}`}>{chatColumn}</div>
+                        {hasArtifact && (
+                            <div className={`min-h-0 flex-1 flex-col ${activeMobileTab === 'artifact' ? 'flex' : 'hidden'}`}>{workspacePanel}</div>
+                        )}
                     </div>
-
-                    {/* Right panel: the agent workspace (tabs) */}
-                    {hasArtifact && (
-                        <div
-                            className={`w-full ${workspace.expanded ? '' : 'lg:w-1/2'} min-h-0 flex-1 lg:flex-none lg:h-full border-t lg:border-t-0 border-border flex-col ${activeMobileTab !== 'artifact' ? 'hidden lg:flex' : 'flex'}`}
-                        >
-                            <ArtifactPanel workspace={workspace} onOpenFile={openFile} onClose={closeArtifact} />
-                        </div>
-                    )}
-                </div>
+                )}
             </Main>
         </>
     )
