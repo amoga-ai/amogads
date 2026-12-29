@@ -11,7 +11,7 @@ export function RadarChart({ data = [], series, categoryKey, className, height =
     <RechartsRadarChart data={data} outerRadius="70%">
       <PolarGrid /><PolarAngleAxis dataKey={key} /><PolarRadiusAxis />
       <ChartTooltip content={<ChartTooltipContent />} />
-      {keys.map((item, index) => <Radar key={item.dataKey} name={item.label ?? item.dataKey} dataKey={item.dataKey} stroke={item.color ?? chartColor(index)} fill={item.color ?? chartColor(index)} fillOpacity={0.2} />)}
+      {keys.map((item, index) => <Radar key={`${index}-${item.dataKey}`} name={item.label ?? item.dataKey} dataKey={item.dataKey} stroke={item.color ?? chartColor(index)} fill={item.color ?? chartColor(index)} fillOpacity={0.2} />)}
     </RechartsRadarChart>
   </ChartFrame>
 }

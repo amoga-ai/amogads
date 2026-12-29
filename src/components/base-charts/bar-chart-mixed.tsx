@@ -16,7 +16,7 @@ export function BarChartMixed({ data = [], series, categoryKey, className, heigh
       <ChartTooltip content={<ChartTooltipContent />} />
       {showLegend && <Legend />}
       {first && <Bar dataKey={first.dataKey} fill={first.color ?? chartColor(0)} radius={4} />}
-      {keys.slice(1).map((item, index) => <Line key={item.dataKey} type="monotone" dataKey={item.dataKey} stroke={item.color ?? chartColor(index + 1)} strokeWidth={2} />)}
+      {keys.slice(1).map((item, index) => <Line key={`${index}-${item.dataKey}`} type="monotone" dataKey={item.dataKey} stroke={item.color ?? chartColor(index + 1)} strokeWidth={2} />)}
     </ComposedChart>
   </ChartFrame>
 }

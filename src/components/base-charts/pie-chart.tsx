@@ -11,7 +11,7 @@ export function PieChart({ data = [], className, height = 280, innerRadius = 0, 
   return <ChartFrame config={config} className={className} height={height}>
     <RechartsPieChart>
       <Pie data={slices} dataKey="value" nameKey="name" innerRadius={innerRadius} outerRadius="75%" paddingAngle={2}>
-        {slices.map((slice) => <Cell key={slice.name} fill={slice.color} />)}
+        {slices.map((slice, i) => <Cell key={`${i}-${slice.name ?? ''}`} fill={slice.color} />)}
       </Pie>
       <ChartTooltip content={<ChartTooltipContent />} />
       {showLegend && <Legend />}

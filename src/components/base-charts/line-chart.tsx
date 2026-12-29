@@ -14,7 +14,7 @@ export function LineChart({ data = [], series, categoryKey, className, height = 
       <YAxis tickLine={false} axisLine={false} />
       <ChartTooltip content={<ChartTooltipContent />} />
       {showLegend && <Legend />}
-      {keys.map((item, index) => <Line key={item.dataKey} type="monotone" dataKey={item.dataKey} stroke={item.color ?? chartColor(index)} strokeWidth={2} dot={false} />)}
+      {keys.map((item, index) => <Line key={`${index}-${item.dataKey}`} type="monotone" dataKey={item.dataKey} stroke={item.color ?? chartColor(index)} strokeWidth={2} dot={false} />)}
     </RechartsLineChart>
   </ChartFrame>
 }

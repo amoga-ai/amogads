@@ -9,6 +9,8 @@ import { Button } from '@/design-system/components/ui/button'
 import { PlaygroundRenderer } from '@/lib/render/renderer'
 import { toolResultSpec } from '../json-render/tool-result-spec'
 
+const ABOVE_TEXT_CARD = 'data-ai-ui'
+
 interface ChatMessageProps {
   message: Message
   onImageClick: (url: string) => void
@@ -33,6 +35,17 @@ export function ChatMessage({
   onSend
 }: ChatMessageProps) {
   const isUser = message.role === 'user'
+
+  // Agent cards with stable keys; split so AI charts render above the text and all other cards below it
+  const cards = !isUser && onOpenFile ? (message.cards ?? []).map((part, i) => ({ part, key: `${part.type}-${i}` })) : []
+  const renderCards = (aboveText: boolean) =>
+    cards
+      .filter(({ part }) => (part.type === ABOVE_TEXT_CARD) === aboveText)
+      .map(({ part, key }) => {
+        // Each agent card comes from the card list; unknown types are skipped
+        const Card = AGENT_CARDS[part.type]
+        return Card ? <Card key={key} data={part.data} onOpenFile={onOpenFile!} onNewChat={onNewChat} onSend={onSend} /> : null
+      })
 
   return (
     <div className='flex w-full gap-3 flex-row justify-start'>
@@ -93,6 +106,8 @@ export function ChatMessage({
             ) : null
           })}
 
+        {renderCards(true)}
+
         {/* Text/Markdown Content - No background same as chats */}
         <div className='px-1 py-0.5 text-sm sm:text-base text-foreground'>
           {isUser ? (
@@ -146,11 +161,7 @@ export function ChatMessage({
           )}
         </div>
 
-        {!isUser && onOpenFile && message.cards?.map((part, i) => {
-          // Each agent card comes from the card list; unknown types are skipped
-          const Card = AGENT_CARDS[part.type]
-          return Card ? <Card key={`${part.type}-${i}`} data={part.data} onOpenFile={onOpenFile} onNewChat={onNewChat} onSend={onSend} /> : null
-        })}
+        {renderCards(false)}
 
         {/* Resources attached to assistant message */}
         {!isUser && Boolean(message.sources?.length || message.images?.length) && (

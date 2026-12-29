@@ -14,7 +14,7 @@ export function BarChart({ data = [], series, categoryKey, className, height = 2
       <YAxis tickLine={false} axisLine={false} />
       <ChartTooltip content={<ChartTooltipContent />} />
       {showLegend && <Legend />}
-      {keys.map((item, index) => <Bar key={item.dataKey} dataKey={item.dataKey} fill={item.color ?? chartColor(index)} radius={4} />)}
+      {keys.map((item, index) => <Bar key={`${index}-${item.dataKey}`} dataKey={item.dataKey} fill={item.color ?? chartColor(index)} radius={4} />)}
     </RechartsBarChart>
   </ChartFrame>
 }

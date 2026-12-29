@@ -69,12 +69,20 @@ function toMessage(m: UIMessage, answered: boolean): Message {
   const cards = m.parts
     .filter((p) => p.type in AGENT_CARDS)
     .map((p) => ({ type: p.type, data: (p as { data: unknown }).data }))
-  // Visual answers from our render_ui tool (validated on the server) become UI cards; other render_ui outputs stay hidden
-  const aiUiCards = m.parts
-    .filter((p) => p.type === 'tool-render_ui' || (p.type === 'dynamic-tool' && (p as { toolName?: string }).toolName === 'render_ui'))
-    .map((p) => p as { state: string; output?: { ok?: unknown; spec?: unknown } })
-    .filter((p) => p.state === 'output-available' && p.output?.ok === true && isSpec(p.output.spec))
-    .map((p) => ({ type: 'data-ai-ui', data: { spec: p.output!.spec } }))
+      // render_ui cards: live preview while the AI writes the chart, then the server-checked spec; failed checks are hidden
+    const aiUiCards = m.parts
+        .filter((p) => p.type === 'tool-render_ui' || (p.type === 'dynamic-tool' && (p as { toolName?: string }).toolName === 'render_ui'))
+        .map((p) => p as { state: string; input?: { spec?: unknown }; output?: { ok?: unknown; spec?: unknown } })
+        .flatMap((p): { type: string; data: unknown }[] => {
+            if (p.state === 'output-available') {
+                return p.output?.ok === true && isSpec(p.output.spec) ? [{ type: 'data-ai-ui', data: { spec: p.output.spec } }] : []
+            }
+            // still being written or checked: partial spec (skeleton until something is drawable)
+            if (p.state === 'input-streaming' || p.state === 'input-available') {
+                return [{ type: 'data-ai-ui', data: { spec: p.input?.spec, streaming: true } }]
+            }
+            return []
+        })
   const allCards = [...cards, ...aiUiCards]
   const toolParts = m.parts
     .filter((p) => p.type === 'dynamic-tool' || p.type.startsWith('tool-'))
