@@ -6,7 +6,7 @@ import { Skeleton } from '@/design-system/components/ui/skeleton'
 import { PlaygroundRenderer } from './renderer'
 import { registry } from './registry'
 
-export type AiUiData = { spec: Spec; streaming?: boolean; fadeMs?: number }
+export type AiUiData = { spec: Spec; streaming?: boolean; fadeMs?: number; frameless?: boolean }
 
 const PREVIEW_THROTTLE_MS = 100
 const DEFAULT_FADE_MS = 200
@@ -44,6 +44,15 @@ function cleanSpec(raw: unknown): Spec | null {
     }
     if (!(spec.root in elements)) return null
     return { ...(spec as object), elements } as Spec
+}
+
+// Drops the root card's border and padding (used where something else is the frame, e.g. the workspace panel)
+export function framelessSpec<T>(spec: T): T {
+    const s = spec as { root?: unknown; elements?: Record<string, { type?: unknown; props?: Record<string, unknown> }> }
+    if (typeof s?.root !== 'string' || !s.elements) return spec
+    const root = s.elements[s.root]
+    if (!root || root.type !== 'Card') return spec
+    return { ...s, elements: { ...s.elements, [s.root]: { ...root, props: { ...root.props, bordered: false } } } } as T
 }
 
 // While streaming, redraws at most every `ms` so the chart doesn't flicker; passes through once done
@@ -95,7 +104,10 @@ function AiUiSkeleton() {
 export function AiUiCard({ data }: { data: AiUiData }) {
     const streaming = Boolean(data?.streaming)
     const raw = useThrottled(data?.spec, PREVIEW_THROTTLE_MS, streaming)
-    const spec = useMemo(() => cleanSpec(raw), [raw])
+    const spec = useMemo(() => {
+        const cleaned = cleanSpec(raw)
+        return cleaned && data?.frameless ? framelessSpec(cleaned) : cleaned
+    }, [raw, data?.frameless])
     const resetKey = useMemo(() => (spec ? JSON.stringify(spec).length.toString() : '0'), [spec])
 
     if (!spec) return streaming ? <div className='w-full'><AiUiSkeleton /></div> : null

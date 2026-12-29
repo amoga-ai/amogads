@@ -171,16 +171,40 @@ export function handleAgentView(req: Request, { params }: { params: Promise<{ id
         }
 
         const encoder = new TextEncoder()
+        // Streams the view as NDJSON; stops quietly if the page goes away (no writes after close)
+        let closed = false
         const body = new ReadableStream<Uint8Array>({
             async start(controller) {
+                const send = (event: unknown) => {
+                    if (closed) return
+                    try {
+                        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+                    } catch {
+                        closed = true
+                    }
+                }
                 try {
-                    for await (const event of streamView(agentId, view)) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+                    for await (const event of streamView(agentId, view)) {
+                        if (closed) break
+                        send(event)
+                    }
                 } catch (err) {
                     console.error('[agents] view stream failed:', err)
-                    controller.enqueue(encoder.encode(`${JSON.stringify({ type: 'error', message: 'Could not load this view. Please try again.' })}\n`))
+                    send({ type: 'error', message: 'Could not load this view. Please try again.' })
                 } finally {
-                    controller.close()
+                    if (!closed) {
+                        closed = true
+                        try {
+                            controller.close()
+                        } catch {
+                            // already closed by the client
+                        }
+                    }
                 }
+            },
+            cancel() {
+                // The page stopped reading (new chat, left the page)
+                closed = true
             },
         })
         return new Response(body, {

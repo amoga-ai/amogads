@@ -8,6 +8,7 @@ import { AGENT_CARDS } from '@/agents/cards'
 import { Button } from '@/design-system/components/ui/button'
 import { PlaygroundRenderer } from '@/lib/render/renderer'
 import { toolResultSpec } from '../json-render/tool-result-spec'
+import { WorkspaceLinkCard } from './ArtifactPanel'
 
 // Card type drawn above the answer text: AI charts appear first and the text fills in below them (no jump)
 const ABOVE_TEXT_CARD = 'data-ai-ui'
@@ -121,6 +122,9 @@ export function ChatMessage({
             ) : null
           })}
 
+        {/* Results shown in the workspace panel: a link card each */}
+        {!isUser && message.links?.filter((link) => link.kind !== 'view').map((link) => <WorkspaceLinkCard key={link.tabId} link={link} />)}
+
         {/* AI charts: above the answer text */}
         {renderCards(true)}
 
@@ -179,6 +183,7 @@ export function ChatMessage({
 
         {/* Other agent cards (PDF card, start views…): below the text, as before */}
         {renderCards(false)}
+        {!isUser && message.links?.filter((link) => link.kind === 'view').map((link) => <WorkspaceLinkCard key={link.tabId} link={link} />)}
 
         {/* Resources attached to assistant message */}
         {!isUser && Boolean(message.sources?.length || message.images?.length) && (

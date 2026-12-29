@@ -18,7 +18,7 @@ import { FollowUpButtons, useAgentViews } from '@/features/ai-chat/agent-views'
 import { AGENT_CHANNEL_HEADER } from '@/agents/types'
 import { MessageInput } from '@/features/ai-chat/components/MessageInput'
 import { MessageList } from '@/features/ai-chat/components/MessageList'
-import { ArtifactPanel } from '@/features/ai-chat/components/ArtifactPanel'
+import { ArtifactPanel, WorkspaceLinkProvider, routeToWorkspace, toolTitle, useWorkspace } from '@/features/ai-chat/components/ArtifactPanel'
 import type {
     AgentApproval,
     AgentToolResult,
@@ -28,6 +28,7 @@ import type {
     SpeechRecognitionEvent,
     SpeechRecognitionErrorEvent,
 } from '@/features/ai-chat/types'
+// Message time helper (a function, so not a type-only import)
 import { messageTime } from '@/features/ai-chat/types'
 
 // Adds the "link" channel header to every request this page makes to the agent (send, resume, upload)
@@ -120,6 +121,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         }
         : undefined
     return {
+        id: m.id,
         role: m.role === 'user' ? 'user' : 'assistant',
         content,
         approval: approvalPart ? { ...approvalPart.data, answered } : toolApproval,
@@ -137,9 +139,12 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     const [showHistory, setShowHistory] = useState(false)
     const [isListening, setIsListening] = useState(false)
     const [isSpeechSupported, setIsSpeechSupported] = useState(true)
-    const [artifact, setArtifact] = useState<AgentToolResult | null>(null)
-    const [fileArtifact, setFileArtifact] = useState<FileArtifact | null>(null)
+    // Workspace tabs on the right (agent.json ui.workspace.maxTabs)
+    const workspace = useWorkspace(agent.workspace?.maxTabs)
+    const { open: openTab, closeAll: closeTabs, sync: syncTabs } = workspace
     const [activeMobileTab, setActiveMobileTab] = useState<'chat' | 'artifact'>('chat')
+    // A new workspace tab opened while a phone shows the chat: dot on the Artifact tab until it is opened
+    const [workspaceHasNew, setWorkspaceHasNew] = useState(false)
     const [upload, setUpload] = useState<{ name: string; size: number; progress: number } | null>(null)
     const uploadRef = useRef<XMLHttpRequest | null>(null)
     const recognitionRef = useRef<SpeechRecognition | null>(null)
@@ -161,7 +166,17 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     }, [])
 
     const takesFile = agent.input === 'file'
-    const hasArtifact = Boolean(artifact || fileArtifact)
+    const hasArtifact = workspace.tabs.length > 0
+
+    // Marks the Artifact tab (phones) when the workspace focuses a new tab while the chat is showing
+    const lastActiveTab = useRef<string | null>(null)
+    useEffect(() => {
+        const id = workspace.active?.id ?? null
+        if (activeMobileTab === 'artifact') setWorkspaceHasNew(false)
+        else if (id && id !== lastActiveTab.current) setWorkspaceHasNew(true)
+        if (!id) setWorkspaceHasNew(false)
+        lastActiveTab.current = id
+    }, [workspace.active?.id, activeMobileTab])
 
     // A new chat id (and so a new agent session) for each "New chat".
     const chatId = `${agent.id}-${chatKey}`
@@ -219,8 +234,6 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         return null
     }, [messages])
 
-
-
     // Close dropdowns when clicking outside.
     useEffect(() => {
         const handleClickOutside = () => {
@@ -274,12 +287,21 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     const shownMessages = useMemo<Message[]>(() => {
         const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
         const list: Message[] = [
-            { role: 'assistant', content: welcomeText(agent, userName), cards: views.startCards ?? undefined, createdAt: chatKey },
+            { id: 'welcome', role: 'assistant', content: welcomeText(agent, userName), cards: views.startCards ?? undefined, createdAt: chatKey },
             ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
         ]
         if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
         return list
     }, [messages, agent, userName, views.startCards, error, chatKey])
+
+    // Results this agent sends to the workspace (agent.json ui.workspace): link cards in chat, tabs on the right
+    const routed = useMemo(() => routeToWorkspace(shownMessages, agent.workspace), [shownMessages, agent.workspace])
+    const autoOpen = agent.workspace?.autoOpen ?? true
+    // New and updated results reach their tabs (new ones open only with autoOpen; tabs the user closed stay closed);
+    // while the AI is answering, a rejected chart's tab waits for its retry instead of closing
+    useEffect(() => {
+        syncTabs(routed.tabs, autoOpen, busy)
+    }, [routed.tabs, autoOpen, busy, syncTabs])
 
     // Auto-scroll only the chat message pane.
     useEffect(() => {
@@ -330,6 +352,13 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
 
                 setUpload((u) => u && { ...u, progress: 100 })
                 const url = `/api/files?key=${encodeURIComponent(data.key)}&name=${encodeURIComponent(file.name)}`
+                // Shows the uploaded file as a workspace tab while the agent works (agent.json ui.workspace.files + autoOpen);
+                // on phones the chat stays in view and the Artifact tab gets a dot
+                if ((agent.workspace?.files ?? 'panel') === 'panel' && (agent.workspace?.autoOpen ?? true)) {
+                    const fileUrl = new URL(url, window.location.origin).toString()
+                    const uploaded: FileArtifact = { name: file.name, url: fileUrl }
+                    openTab({ id: fileUrl, kind: 'file', title: file.name, file: uploaded })
+                }
                 void sendMessage({
                     text: `Uploaded ${file.name}`,
                     files: [{ type: 'file', mediaType: contentType, filename: file.name, url }],
@@ -341,7 +370,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                 setUpload(null)
             }
         },
-        [busy, agent, sendMessage]
+        [busy, agent, sendMessage, openTab]
     )
 
     // Answers an agent question with one of its buttons.
@@ -357,28 +386,43 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         [busy, agent, addToolApprovalResponse, sendMessage]
     )
 
-    // Opens an agent result in the artifact panel (and its tab on mobile).
-    const openArtifact = useCallback((tool: AgentToolResult) => {
-        setFileArtifact(null)
-        setArtifact(tool)
-        setActiveMobileTab('artifact')
-    }, [])
+    // Opens a tool result as a workspace tab (and the Artifact tab on mobile)
+    const openArtifact = useCallback(
+        (tool: AgentToolResult) => {
+            openTab({ id: tool.id, kind: 'tool', title: toolTitle(tool.name), tool })
+            setActiveMobileTab('artifact')
+        },
+        [openTab]
+    )
 
-    // Opens a PDF or Word file in the artifact panel; an absolute URL so the viewer fetches it with the login cookie.
-    const openFile = useCallback((file: FileArtifact) => {
-        setArtifact(null)
-        setFileArtifact({ ...file, url: new URL(file.url, window.location.origin).toString() })
-        setActiveMobileTab('artifact')
-    }, [])
+    // Opens a PDF or Word file as a workspace tab; an absolute URL so the viewer fetches it with the login cookie
+    const openFile = useCallback(
+        (file: FileArtifact) => {
+            const url = new URL(file.url, window.location.origin).toString()
+            openTab({ id: url, kind: 'file', title: file.name, file: { ...file, url } })
+            setActiveMobileTab('artifact')
+        },
+        [openTab]
+    )
 
-    // Closes the artifact panel.
+    // A link card in chat: opens (or reopens) its tab, and the Artifact tab on mobile
+    const openLinkedTab = useCallback(
+        (tabId: string) => {
+            const tab = routed.tabs.find((t) => t.id === tabId)
+            if (!tab) return
+            openTab(tab)
+            setActiveMobileTab('artifact')
+        },
+        [routed.tabs, openTab]
+    )
+
+    // Closes the whole workspace and returns to the chat
     const closeArtifact = useCallback(() => {
-        setArtifact(null)
-        setFileArtifact(null)
+        closeTabs()
         setActiveMobileTab('chat')
-    }, [])
+    }, [closeTabs])
 
-    // Starts a new chat session, stops any upload and closes the artifact panel.
+    // Starts a new chat session, stops any upload and closes the workspace.
     const resetChat = useCallback(() => {
         uploadRef.current?.abort()
         setChatKey(Date.now())
@@ -446,12 +490,17 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
         }
     }
 
+    // Chat pane visibility: phones show the chat or the workspace; on desktop "expand" hides the chat
+    const chatPaneDisplay = !hasArtifact
+        ? 'flex'
+        : `${activeMobileTab === 'chat' ? 'flex' : 'hidden'} ${workspace.expanded ? 'lg:hidden' : 'lg:flex'}`
+
     return (
         <>
             <AppHeader title={agent.name} />
             <Main fixed className='p-0'>
                 <div className='flex min-h-0 flex-1 w-full overflow-hidden flex-col lg:flex-row'>
-                    {/* Mobile tabs: switch between the chat and the artifact */}
+                    {/* Mobile tabs: switch between the chat and the workspace */}
                     {hasArtifact && (
                         <div className='flex lg:hidden border-b border-border bg-background justify-around p-1.5 shrink-0 z-10'>
                             {(['chat', 'artifact'] as const).map((tab) => (
@@ -464,6 +513,9 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                                         }`}
                                 >
                                     {tab}
+                                    {tab === 'artifact' && workspaceHasNew && (
+                                        <span className='ml-1.5 inline-block size-1.5 rounded-full bg-primary align-middle' aria-label='New result' />
+                                    )}
                                 </button>
                             ))}
                         </div>
@@ -472,24 +524,28 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                     {/* Left panel: chat messages and input */}
                     <div
                         className={`flex-col min-h-0 flex-1 lg:h-full transition-all duration-300 ${hasArtifact ? 'w-full lg:w-1/2 lg:flex-none border-r border-border' : 'w-full max-w-3xl mx-auto'
-                            } ${hasArtifact && activeMobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'}`}>
+                            } ${chatPaneDisplay}`}>
                         <div ref={messagesScrollRef} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-4'>
-                            <MessageList
-                                messages={shownMessages}
-                                loading={status === 'submitted' || views.loading}
-                                tool='chat'
-                                onImageClick={() => { }}
-                                onSelectPrompt={(prompt) => send(prompt)}
-                                onAnswer={answer}
-                                onOpenArtifact={openArtifact}
-                                onOpenFile={openFile}
-                                onNewChat={resetChat}
-                                messagesEndRef={messagesEndRef}
-                            />
+                            {/* Link cards inside messages open their workspace tab */}
+                            <WorkspaceLinkProvider value={openLinkedTab}>
+                                <MessageList
+                                    messages={routed.messages}
+                                    loading={status === 'submitted' || views.loading}
+                                    tool='chat'
+                                    onImageClick={() => { }}
+                                    onSelectPrompt={(prompt) => send(prompt)}
+                                    onAnswer={answer}
+                                    onOpenArtifact={openArtifact}
+                                    onOpenFile={openFile}
+                                    onNewChat={resetChat}
+                                    messagesEndRef={messagesEndRef}
+                                />
+                            </WorkspaceLinkProvider>
                             {/* Follow-up buttons under the latest answer */}
                             <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
                         </div>
 
+                        {/* Input area: no divider line, same side margin as the messages */}
                         <div className='px-3 pb-3 pt-1 sm:px-4 sm:pb-4 bg-background' style={{ marginRight: scrollbarWidth }}>
                             {upload && (
                                 <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
@@ -552,13 +608,12 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                         </div>
                     </div>
 
-                    {/* Right panel: the artifact area (an agent result or a file) */}
+                    {/* Right panel: the agent workspace (tabs) */}
                     {hasArtifact && (
                         <div
-                            className={`w-full lg:w-1/2 min-h-0 flex-1 lg:flex-none lg:h-full bg-muted/10 p-4 lg:p-6 border-t lg:border-t-0 border-border flex-col ${activeMobileTab !== 'artifact' ? 'hidden lg:flex' : 'flex'
-                                }`}
+                            className={`w-full ${workspace.expanded ? '' : 'lg:w-1/2'} min-h-0 flex-1 lg:flex-none lg:h-full border-t lg:border-t-0 border-border flex-col ${activeMobileTab !== 'artifact' ? 'hidden lg:flex' : 'flex'}`}
                         >
-                            <ArtifactPanel tool={artifact ?? undefined} file={fileArtifact ?? undefined} onClose={closeArtifact} />
+                            <ArtifactPanel workspace={workspace} onOpenFile={openFile} onClose={closeArtifact} />
                         </div>
                     )}
                 </div>

@@ -21,6 +21,8 @@ export type AgentToolResult = {
   error?: string
 }
 
+export type WorkspaceLink = { tabId: string; title: string; kind: 'tool' | 'chart' | 'view' }
+
 export type Message = {
   role: 'user' | 'assistant'
   content: string
@@ -33,6 +35,8 @@ export type Message = {
   tools?: AgentToolResult[]
   cards?: AgentCardPart[]
   createdAt?: number
+  id?: string
+  links?: WorkspaceLink[]
 }
 
 export interface SpeechRecognitionEvent {

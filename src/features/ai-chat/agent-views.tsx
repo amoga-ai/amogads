@@ -21,9 +21,9 @@ function prefersReducedMotion() {
     return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
-// A view's sections as chat cards: a skeleton while a section loads, then its template (see view-section-card.tsx)
-export function viewCards(slots: Slot[], fadeMs: number) {
-    return slots.map((s) => ({ type: 'data-view-section', data: { template: s.template, title: s.title, state: s.state, fadeMs } }))
+// A view's sections as chat cards: a skeleton while a section loads, then its template (see view-section-card.tsx); viewLabel names its workspace tab
+export function viewCards(slots: Slot[], fadeMs: number, viewLabel?: string) {
+    return slots.map((s) => ({ type: 'data-view-section', data: { template: s.template, title: s.title, state: s.state, fadeMs, viewLabel } }))
 }
 
 // Fills sections that never arrived with an empty-state message (fits every view template)
@@ -118,6 +118,7 @@ export function useAgentViews({ agentId, startView: startViewId, chatKey, messag
     const [startSlots, setStartSlots] = useState<Slot[] | null>(null)
     const [startFollowUps, setStartFollowUps] = useState<FollowUp[]>([])
     const [startLoading, setStartLoading] = useState(false)
+    const [startLabel, setStartLabel] = useState<string | undefined>(undefined)
     const [viewBusy, setViewBusy] = useState(false)
     const doFetch = fetchImpl ?? fetch
     const reduced = prefersReducedMotion()
@@ -138,6 +139,7 @@ export function useAgentViews({ agentId, startView: startViewId, chatKey, messag
     // The start message, streamed again for each new chat (and for each agent on AI Chat)
     useEffect(() => {
         setStartSlots(null)
+        setStartLabel(undefined)
         setStartFollowUps([])
         if (!startViewId) return setStartLoading(false)
         setStartLoading(true)
@@ -147,6 +149,7 @@ export function useAgentViews({ agentId, startView: startViewId, chatKey, messag
                 await readViewStream(await openView(startViewId), gapMs, (event) => {
                     if (event.type === 'start') {
                         setStartLoading(false)
+                        setStartLabel(event.label)
                         setStartSlots(event.sections.map((s) => ({ template: s.template, title: s.title, state: null })))
                     } else if (event.type === 'section') {
                         setStartSlots((prev) => prev && prev.map((s, i) => (i === event.index ? { ...s, state: event.state } : s)))
@@ -214,7 +217,7 @@ export function useAgentViews({ agentId, startView: startViewId, chatKey, messag
                         role: 'assistant',
                         parts: [
                             { type: 'text', text: `Here is the ${label.toLowerCase()}.` },
-                            ...viewCards(slots, fadeMs),
+                            ...viewCards(slots, fadeMs, label),
                             ...(followUps ? [{ type: 'data-view-followups', data: { followUps } }] : []),
                         ],
                     } as UIMessage
@@ -261,7 +264,7 @@ export function useAgentViews({ agentId, startView: startViewId, chatKey, messag
     )
 
     // Stable between renders, so the chat only re-renders (and scrolls) when a section changes
-    const startCards = useMemo(() => (startSlots ? viewCards(startSlots, fadeMs) : null), [startSlots, fadeMs])
+    const startCards = useMemo(() => (startSlots ? viewCards(startSlots, fadeMs, startLabel) : null), [startSlots, fadeMs, startLabel])
 
     return {
         /** The start view's sections as chat cards (skeletons while loading); null when there is none */

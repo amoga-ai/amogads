@@ -130,7 +130,21 @@
           "default": {
             "mode": "fixed",
             "templates": [],
-            "aiComponents": []
+            "aiComponents": [],
+            "motion": {
+              "sectionGapMs": 200,
+              "fadeMs": 200,
+              "textPace": "normal",
+              "autoScroll": "follow"
+            },
+            "workspace": {
+              "views": "chat",
+              "aiCharts": "chat",
+              "toolResults": "chat",
+              "files": "panel",
+              "autoOpen": true,
+              "maxTabs": 6
+            }
           },
           "description": "How answers are drawn: fixed templates, AI-built visuals, or both.",
           "type": "object",
@@ -164,6 +178,117 @@
                 "type": "string",
                 "pattern": "^[A-Z][A-Za-z0-9]{1,40}$"
               }
+            },
+            "motion": {
+              "default": {
+                "sectionGapMs": 200,
+                "fadeMs": 200,
+                "textPace": "normal",
+                "autoScroll": "follow"
+              },
+              "description": "Chat motion: how fast content appears and how the chat scrolls. Devices set to reduced motion skip the animations.",
+              "type": "object",
+              "properties": {
+                "sectionGapMs": {
+                  "default": 200,
+                  "description": "Pause between sections appearing, in ms, so dashboards build up one by one even when the data is ready.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2000
+                },
+                "fadeMs": {
+                  "default": 200,
+                  "description": "Fade/slide-in time for new cards and messages, in ms.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "textPace": {
+                  "default": "normal",
+                  "description": "Smoothing of streamed AI text: off = shown as it arrives; fast / normal / slow = steady word pace.",
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "fast",
+                    "normal",
+                    "slow"
+                  ]
+                },
+                "autoScroll": {
+                  "default": "follow",
+                  "description": "follow = keep new content in view while the user is at the bottom; question-top = pin the new question to the top while the answer streams below; off = no auto-scroll.",
+                  "type": "string",
+                  "enum": [
+                    "follow",
+                    "question-top",
+                    "off"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "workspace": {
+              "default": {
+                "views": "chat",
+                "aiCharts": "chat",
+                "toolResults": "chat",
+                "files": "panel",
+                "autoOpen": true,
+                "maxTabs": 6
+              },
+              "description": "Agent workspace: which results open as named tabs in the right-side panel instead of the chat.",
+              "type": "object",
+              "properties": {
+                "views": {
+                  "default": "chat",
+                  "description": "Preset views (start message, view buttons): chat = inside the message; panel = a workspace tab, with a link card in chat.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "aiCharts": {
+                  "default": "chat",
+                  "description": "AI-built visuals (render_ui): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "toolResults": {
+                  "default": "chat",
+                  "description": "Tool result cards (e.g. Woo list orders): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "files": {
+                  "default": "panel",
+                  "description": "Files (uploaded or produced, e.g. PDF, Word): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "autoOpen": {
+                  "default": true,
+                  "description": "Open the newest panel tab automatically; on phones the Artifact tab is marked instead of switching away from the chat.",
+                  "type": "boolean"
+                },
+                "maxTabs": {
+                  "default": 6,
+                  "description": "Most tabs kept open; the oldest closes first.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -1142,7 +1267,21 @@
           "default": {
             "mode": "fixed",
             "templates": [],
-            "aiComponents": []
+            "aiComponents": [],
+            "motion": {
+              "sectionGapMs": 200,
+              "fadeMs": 200,
+              "textPace": "normal",
+              "autoScroll": "follow"
+            },
+            "workspace": {
+              "views": "chat",
+              "aiCharts": "chat",
+              "toolResults": "chat",
+              "files": "panel",
+              "autoOpen": true,
+              "maxTabs": 6
+            }
           },
           "description": "How answers are drawn: fixed templates, AI-built visuals, or both.",
           "type": "object",
@@ -1176,6 +1315,117 @@
                 "type": "string",
                 "pattern": "^[A-Z][A-Za-z0-9]{1,40}$"
               }
+            },
+            "motion": {
+              "default": {
+                "sectionGapMs": 200,
+                "fadeMs": 200,
+                "textPace": "normal",
+                "autoScroll": "follow"
+              },
+              "description": "Chat motion: how fast content appears and how the chat scrolls. Devices set to reduced motion skip the animations.",
+              "type": "object",
+              "properties": {
+                "sectionGapMs": {
+                  "default": 200,
+                  "description": "Pause between sections appearing, in ms, so dashboards build up one by one even when the data is ready.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2000
+                },
+                "fadeMs": {
+                  "default": 200,
+                  "description": "Fade/slide-in time for new cards and messages, in ms.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "textPace": {
+                  "default": "normal",
+                  "description": "Smoothing of streamed AI text: off = shown as it arrives; fast / normal / slow = steady word pace.",
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "fast",
+                    "normal",
+                    "slow"
+                  ]
+                },
+                "autoScroll": {
+                  "default": "follow",
+                  "description": "follow = keep new content in view while the user is at the bottom; question-top = pin the new question to the top while the answer streams below; off = no auto-scroll.",
+                  "type": "string",
+                  "enum": [
+                    "follow",
+                    "question-top",
+                    "off"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "workspace": {
+              "default": {
+                "views": "chat",
+                "aiCharts": "chat",
+                "toolResults": "chat",
+                "files": "panel",
+                "autoOpen": true,
+                "maxTabs": 6
+              },
+              "description": "Agent workspace: which results open as named tabs in the right-side panel instead of the chat.",
+              "type": "object",
+              "properties": {
+                "views": {
+                  "default": "chat",
+                  "description": "Preset views (start message, view buttons): chat = inside the message; panel = a workspace tab, with a link card in chat.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "aiCharts": {
+                  "default": "chat",
+                  "description": "AI-built visuals (render_ui): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "toolResults": {
+                  "default": "chat",
+                  "description": "Tool result cards (e.g. Woo list orders): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "files": {
+                  "default": "panel",
+                  "description": "Files (uploaded or produced, e.g. PDF, Word): chat or panel.",
+                  "type": "string",
+                  "enum": [
+                    "chat",
+                    "panel"
+                  ]
+                },
+                "autoOpen": {
+                  "default": true,
+                  "description": "Open the newest panel tab automatically; on phones the Artifact tab is marked instead of switching away from the chat.",
+                  "type": "boolean"
+                },
+                "maxTabs": {
+                  "default": 6,
+                  "description": "Most tabs kept open; the oldest closes first.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

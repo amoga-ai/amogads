@@ -366,6 +366,14 @@
             "fadeMs": 200,
             "textPace": "normal",
             "autoScroll": "follow"
+        },
+        "workspace": {
+            "views": "panel",
+            "aiCharts": "panel",
+            "toolResults": "panel",
+            "files": "panel",
+            "autoOpen": true,
+            "maxTabs": 6
         }
     },
     "layout": {

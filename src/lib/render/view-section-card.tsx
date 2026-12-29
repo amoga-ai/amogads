@@ -8,10 +8,9 @@ import { AgentUiCard } from '@/lib/render/agent-ui-card'
 export type ViewSectionData = {
     template: string
     title: string
-    /** The template's state; null while the section's data is loading */
     state: Record<string, unknown> | null
-    /** Fade-in time in ms (agent.json ui.motion.fadeMs); 0 = no animation */
     fadeMs?: number
+    viewLabel?: string
 }
 
 type Props = {

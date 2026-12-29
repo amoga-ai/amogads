@@ -24,10 +24,22 @@ Generated from `src/agents/types.ts` by `pnpm agents:settings`. Do not edit by h
 | `chat.suggestions` | object | `{"enabled":false,"count":3}` |  | AI follow-up suggestion buttons (internal AI agents only). |
 | `chat.suggestions.enabled` | true / false | `false` |  | Show AI follow-up question buttons under the latest answer. |
 | `chat.suggestions.count` | whole number 1–5 | `3` |  | How many follow-up buttons. |
-| `ui` | object | `{"mode":"fixed","templates":[],"aiComponents":[]}` |  | How answers are drawn: fixed templates, AI-built visuals, or both. |
+| `ui` | object | `{"mode":"fixed","templates":[],"aiComponents":[],"motion":{"sectionGapMs":200,"fadeMs":200,"textPace":"normal","autoScroll":"follow"},"workspace":{"views":"chat","aiCharts":"chat","toolResults":"chat","files":"panel","autoOpen":true,"maxTabs":6}}` |  | How answers are drawn: fixed templates, AI-built visuals, or both. |
 | `ui.mode` | "fixed" \| "ai" \| "both" | `"fixed"` |  | fixed = design-system templates only; ai = AI builds charts/tables from aiComponents; both = templates + AI. |
 | `ui.templates` | list of text (max 20) | `[]` |  | Design-system templates the agent may show (agent-ui-templates names). |
 | `ui.aiComponents` | list of text (max 20) | `[]` |  | Components the AI may use for visual answers, e.g. Table, BarChart, PieChart. |
+| `ui.motion` | object | `{"sectionGapMs":200,"fadeMs":200,"textPace":"normal","autoScroll":"follow"}` |  | Chat motion: how fast content appears and how the chat scrolls. Devices set to reduced motion skip the animations. |
+| `ui.motion.sectionGapMs` | whole number 0–2000 | `200` |  | Pause between sections appearing, in ms, so dashboards build up one by one even when the data is ready. |
+| `ui.motion.fadeMs` | whole number 0–1000 | `200` |  | Fade/slide-in time for new cards and messages, in ms. |
+| `ui.motion.textPace` | "off" \| "fast" \| "normal" \| "slow" | `"normal"` |  | Smoothing of streamed AI text: off = shown as it arrives; fast / normal / slow = steady word pace. |
+| `ui.motion.autoScroll` | "follow" \| "question-top" \| "off" | `"follow"` |  | follow = keep new content in view while the user is at the bottom; question-top = pin the new question to the top while the answer streams below; off = no auto-scroll. |
+| `ui.workspace` | object | `{"views":"chat","aiCharts":"chat","toolResults":"chat","files":"panel","autoOpen":true,"maxTabs":6}` |  | Agent workspace: which results open as named tabs in the right-side panel instead of the chat. |
+| `ui.workspace.views` | "chat" \| "panel" | `"chat"` |  | Preset views (start message, view buttons): chat = inside the message; panel = a workspace tab, with a link card in chat. |
+| `ui.workspace.aiCharts` | "chat" \| "panel" | `"chat"` |  | AI-built visuals (render_ui): chat or panel. |
+| `ui.workspace.toolResults` | "chat" \| "panel" | `"chat"` |  | Tool result cards (e.g. Woo list orders): chat or panel. |
+| `ui.workspace.files` | "chat" \| "panel" | `"panel"` |  | Files (uploaded or produced, e.g. PDF, Word): chat or panel. |
+| `ui.workspace.autoOpen` | true / false | `true` |  | Open the newest panel tab automatically; on phones the Artifact tab is marked instead of switching away from the chat. |
+| `ui.workspace.maxTabs` | whole number 1–12 | `6` |  | Most tabs kept open; the oldest closes first. |
 | `layout` | object | `{"showAgentSwitcher":false,"showInSidebar":false}` |  | Where the agent appears in the app. |
 | `layout.showAgentSwitcher` | true / false | `false` |  | Show the agent switcher on the agent's own page. |
 | `layout.showInSidebar` | true / false | `false` |  | List the agent in the app's left menu (needs channels.link). |

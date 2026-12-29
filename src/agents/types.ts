@@ -90,6 +90,29 @@ const motionSchema = z
     .describe('Chat motion: how fast content appears and how the chat scrolls. Devices set to reduced motion skip the animations.')
 export type UiMotion = z.infer<typeof motionSchema>
 
+// Agent workspace defaults: where each kind of result shows; today's behaviour (all in chat, files in the panel)
+export const DEFAULT_UI_WORKSPACE = { views: 'chat', aiCharts: 'chat', toolResults: 'chat', files: 'panel', autoOpen: true, maxTabs: 6 } as const
+
+const placementSchema = z.enum(['chat', 'panel'])
+const workspaceSchema = z
+    .object({
+        views: placementSchema
+            .default(DEFAULT_UI_WORKSPACE.views)
+            .describe('Preset views (start message, view buttons): chat = inside the message; panel = a workspace tab, with a link card in chat.'),
+        aiCharts: placementSchema.default(DEFAULT_UI_WORKSPACE.aiCharts).describe('AI-built visuals (render_ui): chat or panel.'),
+        toolResults: placementSchema.default(DEFAULT_UI_WORKSPACE.toolResults).describe('Tool result cards (e.g. Woo list orders): chat or panel.'),
+        files: placementSchema.default(DEFAULT_UI_WORKSPACE.files).describe('Files (uploaded or produced, e.g. PDF, Word): chat or panel.'),
+        autoOpen: z
+            .boolean()
+            .default(DEFAULT_UI_WORKSPACE.autoOpen)
+            .describe('Open the newest panel tab automatically; on phones the Artifact tab is marked instead of switching away from the chat.'),
+        maxTabs: z.number().int().min(1).max(12).default(DEFAULT_UI_WORKSPACE.maxTabs).describe('Most tabs kept open; the oldest closes first.'),
+    })
+    .strict()
+    .default(DEFAULT_UI_WORKSPACE)
+    .describe('Agent workspace: which results open as named tabs in the right-side panel instead of the chat.')
+export type UiWorkspace = z.infer<typeof workspaceSchema>
+
 // Fields every agent has, internal or external
 const baseFields = {
     id: agentId.describe('Unique agent id (lowercase, dashes); also its page URL /<id>.'),
@@ -118,9 +141,10 @@ const baseFields = {
                 .default([])
                 .describe('Components the AI may use for visual answers, e.g. Table, BarChart, PieChart.'),
             motion: motionSchema,
+            workspace: workspaceSchema,
         })
         .strict()
-        .default({ mode: 'fixed', templates: [], aiComponents: [], motion: DEFAULT_UI_MOTION })
+        .default({ mode: 'fixed', templates: [], aiComponents: [], motion: DEFAULT_UI_MOTION, workspace: DEFAULT_UI_WORKSPACE })
         .describe('How answers are drawn: fixed templates, AI-built visuals, or both.'),
     layout: z
         .object({
