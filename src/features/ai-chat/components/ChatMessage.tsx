@@ -125,7 +125,7 @@ export function ChatMessage({
         {renderCards(true)}
 
         {/* Text/Markdown Content - No background same as chats */}
-        <div className='w-full px-1 py-0.5 text-sm sm:text-base text-foreground'>
+        <div className='w-full py-0.5 text-sm sm:text-base text-foreground'>
           {isUser ? (
             <div className='whitespace-pre-wrap leading-relaxed'>{message.content}</div>
           ) : (

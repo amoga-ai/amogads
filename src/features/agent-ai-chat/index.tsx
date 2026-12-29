@@ -148,6 +148,18 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const messagesScrollRef = useRef<HTMLDivElement>(null)
 
+    // Width of the message pane's scrollbar (0 on phones), so the input area's right edge lines up with the cards
+    const [scrollbarWidth, setScrollbarWidth] = useState(0)
+    useEffect(() => {
+        const pane = messagesScrollRef.current
+        if (!pane || typeof ResizeObserver === 'undefined') return
+        const update = () => setScrollbarWidth(pane.offsetWidth - pane.clientWidth)
+        update()
+        const observer = new ResizeObserver(update)
+        observer.observe(pane)
+        return () => observer.disconnect()
+    }, [])
+
     const takesFile = agent.input === 'file'
     const hasArtifact = Boolean(artifact || fileArtifact)
 
@@ -478,7 +490,7 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                             <FollowUpButtons items={views.followUps} disabled={views.viewBusy} onPick={(f) => void views.runFollowUp(f)} />
                         </div>
 
-                        <div className='p-3 sm:p-4 border-t border-border bg-background'>
+                        <div className='px-3 pb-3 pt-1 sm:px-4 sm:pb-4 bg-background' style={{ marginRight: scrollbarWidth }}>
                             {upload && (
                                 <div className='mx-auto w-full max-w-4xl px-3 pb-2 sm:px-4'>
                                     <FileUploadProgress

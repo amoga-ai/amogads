@@ -21,23 +21,23 @@ type Props = {
     onSend?: (text: string) => void
 }
 
-// Placeholder blocks shaped like each template, so the page doesn't jump when the data arrives
+// Space above each section, the same while loading and when loaded, so sections are easy to tell apart without frames
+const SECTION_SPACING = 'pt-3'
+
+// Placeholder shaped like each template (frameless like the loaded section), so the page doesn't jump when the data arrives
 function SectionSkeleton({ template, title }: { template: string; title: string }) {
     return (
-        <div
-            className='border border-border rounded-xl p-5 bg-card text-card-foreground shadow-sm w-full'
-            role='status'
-            aria-busy='true'
-            aria-label={`Loading ${title}`}
-        >
-            <div className='mb-4 space-y-2'>
-                <p className='font-semibold text-lg tracking-tight'>{title}</p>
+        <div className={`w-full ${SECTION_SPACING}`} role='status' aria-busy='true' aria-label={`Loading ${title}`}>
+            {/* Same title style as the template's card title */}
+            <div className='mb-3 sm:mb-4 space-y-2'>
+                <p className='font-semibold text-base sm:text-lg tracking-tight'>{title}</p>
                 <Skeleton className='h-3 w-24' />
             </div>
             {template === 'kpi-cards' ? (
+                // KPI tiles keep their own border, like the loaded tiles
                 <div className='grid grid-cols-2 gap-3'>
                     {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className='rounded-xl border border-border p-4 space-y-2'>
+                        <div key={i} className='rounded-xl border border-border p-3 sm:p-5 space-y-2'>
                             <Skeleton className='h-3 w-16' />
                             <Skeleton className='h-6 w-10' />
                             <Skeleton className='h-3 w-24' />
@@ -47,7 +47,8 @@ function SectionSkeleton({ template, title }: { template: string; title: string 
             ) : template === 'bar-chart' ? (
                 <Skeleton className='h-[260px] w-full' />
             ) : (
-                <div className='space-y-2'>
+                // Table keeps its own frame, like the loaded table
+                <div className='rounded-md border border-border p-2 space-y-2'>
                     {[0, 1, 2, 3, 4].map((i) => (
                         <Skeleton key={i} className='h-6 w-full' />
                     ))}
@@ -61,9 +62,9 @@ export function ViewSectionCard({ data, onOpenFile, onNewChat, onSend }: Props) 
     if (!data.state) return <SectionSkeleton template={data.template} title={data.title} />
     const fadeMs = data.fadeMs ?? 0
     return (
-        // Full width like the card it wraps; the fade runs only when a fade time is set
+        // Full width with the same top spacing as the skeleton; the fade runs only when a fade time is set
         <div
-            className={`w-full ${fadeMs > 0 ? 'animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none' : ''}`}
+            className={`w-full ${SECTION_SPACING} ${fadeMs > 0 ? 'animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none' : ''}`}
             style={fadeMs > 0 ? { animationDuration: `${fadeMs}ms` } : undefined}
         >
             <AgentUiCard data={{ template: data.template, state: data.state }} onOpenFile={onOpenFile} onNewChat={onNewChat} onSend={onSend} />

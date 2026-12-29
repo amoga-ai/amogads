@@ -189,7 +189,7 @@ export const { registry, executeAction } = defineRegistry(playgroundCatalog, {
 
       return (
         <div
-          className={`border border-border rounded-xl p-3 sm:p-5 bg-card text-card-foreground shadow-sm overflow-hidden h-full flex flex-col ${maxWidthClass} ${centeredClass}`}
+          className={`${props.bordered === false ? '' : 'border border-border rounded-xl p-3 sm:p-5 bg-card text-card-foreground shadow-sm'} overflow-hidden h-full flex flex-col ${maxWidthClass} ${centeredClass}`}
         >
           {(props.title || props.description) && (
             <div className="mb-3 sm:mb-4">

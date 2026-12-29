@@ -52,6 +52,7 @@ export const playgroundCatalog = defineCatalog(schema, {
         description: z.string().nullable(),
         maxWidth: z.enum(["sm", "md", "lg", "full"]).nullable(),
         centered: z.boolean().nullable(),
+        bordered: z.boolean().nullable().optional(),
       }),
       slots: ["default"],
       description:

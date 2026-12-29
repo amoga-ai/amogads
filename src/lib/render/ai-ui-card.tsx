@@ -98,13 +98,13 @@ export function AiUiCard({ data }: { data: AiUiData }) {
     const spec = useMemo(() => cleanSpec(raw), [raw])
     const resetKey = useMemo(() => (spec ? JSON.stringify(spec).length.toString() : '0'), [spec])
 
-    if (!spec) return streaming ? <div className='w-full max-w-2xl'><AiUiSkeleton /></div> : null
+    if (!spec) return streaming ? <div className='w-full'><AiUiSkeleton /></div> : null
 
     const fallback = streaming ? <AiUiSkeleton /> : <p className='text-xs text-muted-foreground'>This visual can&apos;t be shown.</p>
     return (
         // mounts once when the first part is drawable, so the fade runs once
         <div
-            className='w-full max-w-2xl animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none'
+            className='w-full animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none'
             style={{ animationDuration: `${data.fadeMs ?? DEFAULT_FADE_MS}ms` }}
         >
             <UiErrorBoundary resetKey={resetKey} fallback={fallback}>

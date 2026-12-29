@@ -85,7 +85,7 @@ export function AgentUiCard({
     }
 
     return (
-        <div className='w-full max-w-xl'>
+        <div className='w-full'>
             <PlaygroundRenderer key={`${hashKey(stateJson)}-${busy ? 1 : 0}`} spec={spec} data={state} handlers={handlers} />
         </div>
     )

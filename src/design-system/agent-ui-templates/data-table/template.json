@@ -3,7 +3,7 @@
   "elements": {
     "card": {
       "type": "Card",
-      "props": { "title": { "$state": "/title" }, "description": { "$state": "/subtitle" }, "maxWidth": "full", "centered": null },
+      "props": { "title": { "$state": "/title" }, "description": { "$state": "/subtitle" }, "maxWidth": "full", "centered": null, "bordered": false },
       "children": ["table", "empty"]
     },
     "table": {

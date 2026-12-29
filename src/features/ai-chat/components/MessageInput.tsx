@@ -92,7 +92,7 @@ export function MessageInput({
   }
 
   return (
-    <div className='bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-3 py-1 sm:px-4'>
+    <div className='bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-1'>
       <div className='mx-auto max-w-4xl'>
         {/* Message input with send button */}
         <div className='relative rounded-2xl border border-border/80 bg-background shadow-sm hover:border-border transition-colors focus-within:border-primary'>
