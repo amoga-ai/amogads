@@ -63,6 +63,33 @@ const limitsSchema = z
     })
     .strict()
 
+// Chat motion defaults (design-system defaults; an agent can override them in agent.json ui.motion)
+export const DEFAULT_UI_MOTION = { sectionGapMs: 200, fadeMs: 200, textPace: 'normal', autoScroll: 'follow' } as const
+
+const motionSchema = z
+    .object({
+        sectionGapMs: z
+            .number()
+            .int()
+            .min(0)
+            .max(2000)
+            .default(DEFAULT_UI_MOTION.sectionGapMs)
+            .describe('Pause between sections appearing, in ms, so dashboards build up one by one even when the data is ready.'),
+        fadeMs: z.number().int().min(0).max(1000).default(DEFAULT_UI_MOTION.fadeMs).describe('Fade/slide-in time for new cards and messages, in ms.'),
+        textPace: z
+            .enum(['off', 'fast', 'normal', 'slow'])
+            .default(DEFAULT_UI_MOTION.textPace)
+            .describe('Smoothing of streamed AI text: off = shown as it arrives; fast / normal / slow = steady word pace.'),
+        autoScroll: z
+            .enum(['follow', 'question-top', 'off'])
+            .default(DEFAULT_UI_MOTION.autoScroll)
+            .describe('follow = keep new content in view while the user is at the bottom; question-top = pin the new question to the top while the answer streams below; off = no auto-scroll.'),
+    })
+    .strict()
+    .default(DEFAULT_UI_MOTION)
+    .describe('Chat motion: how fast content appears and how the chat scrolls. Devices set to reduced motion skip the animations.')
+export type UiMotion = z.infer<typeof motionSchema>
+
 // Fields every agent has, internal or external
 const baseFields = {
     id: agentId.describe('Unique agent id (lowercase, dashes); also its page URL /<id>.'),
@@ -90,9 +117,10 @@ const baseFields = {
                 .max(20)
                 .default([])
                 .describe('Components the AI may use for visual answers, e.g. Table, BarChart, PieChart.'),
+            motion: motionSchema,
         })
         .strict()
-        .default({ mode: 'fixed', templates: [], aiComponents: [] })
+        .default({ mode: 'fixed', templates: [], aiComponents: [], motion: DEFAULT_UI_MOTION })
         .describe('How answers are drawn: fixed templates, AI-built visuals, or both.'),
     layout: z
         .object({

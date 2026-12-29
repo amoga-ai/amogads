@@ -13,7 +13,7 @@ import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
 import { AgentModelPicker, useModelChoice } from './components/AgentModelPicker'
 import { welcomeText } from '@/agents/chat-agents'
 import { useSession } from 'next-auth/react'
-import { FollowUpButtons, useAgentViews, viewCards } from './agent-views'
+import { FollowUpButtons, useAgentViews } from './agent-views'
 import { MessageInput } from './components/MessageInput'
 import { MessageList } from './components/MessageList'
 import { ArtifactPanel } from './components/ArtifactPanel'
@@ -234,6 +234,7 @@ export function AiChat() {
     setMessages,
     busy,
     send,
+    motion: agent.motion,
   })
 
   // The logged-in user's name, for the welcome line (falls back to the email's first part)
@@ -244,12 +245,12 @@ export function AiChat() {
   const shownMessages = useMemo<Message[]>(() => {
     const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user')
     const list: Message[] = [
-      { role: 'assistant', content: welcomeText(agent, userName), cards: views.startView ? viewCards(views.startView) : undefined },
+      { role: 'assistant', content: welcomeText(agent, userName), cards: views.startCards ?? undefined },
       ...messages.map((m, i) => toMessage(m, i < lastUserIndex)),
     ]
     if (error) list.push({ role: 'assistant', content: `⚠️ ${error.message}` })
     return list
-  }, [messages, agent, userName, views.startView, error])
+  }, [messages, agent, userName, views.startCards, error])
 
   // Auto-scroll only the chat message pane.
   useEffect(() => {

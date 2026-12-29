@@ -6,7 +6,7 @@ import { pdfToDocServer } from '../pdf-to-doc/server'
 import { getWorld } from 'workflow/runtime'
 import { commerceAnalystServer } from '../commerce-analyst/server'
 import { chatWithFileServer } from '../chat-with-file/server'
-import { runView } from './views'
+import { findView, runView, streamView } from './views'
 
 export type Channel = 'web' | 'link' | 'api' | 'slack' | 'telegram'
 
@@ -154,15 +154,37 @@ export function handleAgentRunAction(req: Request, { params }: RunParams) {
     })
 }
 
-// POST /api/agents/:id/views/:viewId   a preset button: MCP data shown in a design-system template, no AI
+// POST /api/agents/:id/views/:viewId   a preset button: MCP data shown in design-system templates, no AI.
+// With "Accept: application/x-ndjson" the view streams: section frames first, then each section as its data is ready.
 export function handleAgentView(req: Request, { params }: { params: Promise<{ id: string; viewId: string }> }) {
     return guard('view', async () => {
         const { id, viewId } = await params
         const opened = await open(id, channelOf(req))
         if (opened instanceof Response) return opened
         if (typeof viewId !== 'string' || !/^[a-z][a-z0-9-]{1,40}$/.test(viewId)) return jsonError(400, 'Invalid view')
-        const result = await runView(opened.ctx.agent.id, viewId)
-        if (!result) return jsonError(404, 'View not found')
-        return Response.json(result, { headers: { 'Cache-Control': 'no-store' } })
+        const agentId = opened.ctx.agent.id
+        const view = findView(agentId, viewId)
+        if (!view) return jsonError(404, 'View not found')
+
+        if (!(req.headers.get('accept') ?? '').includes('application/x-ndjson')) {
+            return Response.json(await runView(agentId, viewId), { headers: { 'Cache-Control': 'no-store' } })
+        }
+
+        const encoder = new TextEncoder()
+        const body = new ReadableStream<Uint8Array>({
+            async start(controller) {
+                try {
+                    for await (const event of streamView(agentId, view)) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+                } catch (err) {
+                    console.error('[agents] view stream failed:', err)
+                    controller.enqueue(encoder.encode(`${JSON.stringify({ type: 'error', message: 'Could not load this view. Please try again.' })}\n`))
+                } finally {
+                    controller.close()
+                }
+            },
+        })
+        return new Response(body, {
+            headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+        })
     })
 }

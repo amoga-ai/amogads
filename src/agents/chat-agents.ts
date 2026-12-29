@@ -1,7 +1,7 @@
 // The agent list for the chat UI: external agents from config/agents.json plus internal agents from their agent.json (registry), in the shape the chat uses.
 import external from '@/config/agents.json'
 import { listAgents } from './registry'
-import { modelKey, type AgentSettings } from './types'
+import { modelKey, type AgentSettings, type UiMotion } from './types'
 
 // One model in the chat's provider/model picker (from agent.json ai.models)
 export type ChatAgentModel = { id: string; provider: string; providerName: string; label: string; isDefault: boolean }
@@ -18,7 +18,6 @@ export type ChatAgent = {
     api?: string
     url?: string
     uiMode?: string
-    /** True for agents from src/agents (served by /api/agents/:id/...) */
     internal?: boolean
     input?: 'text' | 'file'
     accept?: string[]
@@ -27,6 +26,7 @@ export type ChatAgent = {
     startView?: string
     models?: ChatAgentModel[]
     defaultModelId?: string
+    motion?: UiMotion
 }
 
 // The chat shape of an internal agent (used by AI Chat's menu and by the agent's own page)
@@ -56,6 +56,7 @@ export function toChatAgent(a: AgentSettings & { type: 'internal' }): ChatAgent 
             const d = a.ai.models.find((m) => m.default) ?? a.ai.models[0]
             return d ? modelKey(d) : undefined
         })(),
+        motion: a.ui.motion,
     }
 }
 

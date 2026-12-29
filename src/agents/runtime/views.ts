@@ -128,21 +128,70 @@ async function buildSection(section: AgentViewSection, get: (s: Source) => Promi
     }
 }
 
-// Runs one view: calls its tools (each distinct call once) and returns its sections and follow-ups; null if not found
-export async function runView(agentId: string, viewId: string): Promise<ViewResult | null> {
+// Events of a streamed view: the section frames first, then each section when its data is ready, then the follow-ups
+export type ViewEvent =
+    | { type: 'start'; label: string; sections: { index: number; template: string; title: string }[] }
+    | { type: 'section'; index: number; template: string; state: Record<string, unknown> }
+    | { type: 'done'; followUps: ViewResult['followUps'] }
+
+// Shown in a section whose data could not be built (fits every view template)
+function failedState(section: AgentViewSection): Record<string, unknown> {
+    const emptyText = 'Could not load this data. Please try again.'
+    return { title: section.title, subtitle: section.subtitle ?? null, cards: [], columns: [], rows: [], data: [], series: [], hasRows: false, hasData: false, isEmpty: true, emptyText }
+}
+
+// The agent's view by id, or null
+export function findView(agentId: string, viewId: string): AgentView | null {
     const agent = getAgent(agentId)
     if (!agent || agent.type !== 'internal') return null
-    const view: AgentView | undefined = agent.views.find((v) => v.id === viewId)
-    if (!view) return null
+    return agent.views.find((v) => v.id === viewId) ?? null
+}
 
+// Runs a view and yields its parts as they become ready; each distinct tool call runs once
+export async function* streamView(agentId: string, view: AgentView): AsyncGenerator<ViewEvent> {
     const calls = new Map<string, Promise<Loaded>>()
     const get = (source: Source) => {
         const key = JSON.stringify([source.server, source.tool, source.args])
         if (!calls.has(key)) calls.set(key, load(agentId, source))
         return calls.get(key)!
     }
-    const sections = await Promise.all(
-        view.sections.map(async (section) => ({ template: SECTION_TEMPLATES[section.kind], state: await buildSection(section, get) })),
+
+    yield {
+        type: 'start',
+        label: view.label,
+        sections: view.sections.map((s, index) => ({ index, template: SECTION_TEMPLATES[s.kind], title: s.title })),
+    }
+
+    // All sections load at once; each is sent as soon as it is ready
+    const pending = new Map(
+        view.sections.map((section, index) => [
+            index,
+            buildSection(section, get)
+                .catch((err) => {
+                    console.error(`[views] ${agentId}: section ${index} of "${view.id}" failed:`, err instanceof Error ? err.message : err)
+                    return failedState(section)
+                })
+                .then((state) => ({ index, state })),
+        ]),
     )
-    return { label: view.label, sections, followUps: view.followUps.map((f) => ({ label: f.label, view: f.view, prompt: f.prompt })) }
+    while (pending.size) {
+        const { index, state } = await Promise.race(pending.values())
+        pending.delete(index)
+        yield { type: 'section', index, template: SECTION_TEMPLATES[view.sections[index].kind], state }
+    }
+
+    yield { type: 'done', followUps: view.followUps.map((f) => ({ label: f.label, view: f.view, prompt: f.prompt })) }
+}
+
+// Runs one view and returns everything at once (for callers that don't stream, e.g. channels later); null if not found
+export async function runView(agentId: string, viewId: string): Promise<ViewResult | null> {
+    const view = findView(agentId, viewId)
+    if (!view) return null
+    const sections: ViewResult['sections'] = []
+    let followUps: ViewResult['followUps'] = []
+    for await (const event of streamView(agentId, view)) {
+        if (event.type === 'section') sections[event.index] = { template: event.template, state: event.state }
+        if (event.type === 'done') followUps = event.followUps
+    }
+    return { label: view.label, sections, followUps }
 }

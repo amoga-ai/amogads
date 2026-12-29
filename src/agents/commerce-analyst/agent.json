@@ -18,9 +18,22 @@
         "timeZone": "UTC",
         "maxSteps": 10,
         "models": [
-            { "provider": "openrouter", "model": "qwen/qwen3.6-flash", "label": "Qwen3.6 Flash", "default": true },
-            { "provider": "openrouter", "model": "google/gemma-4-31b-it", "label": "Gemma 4 31B" },
-            { "provider": "openrouter", "model": "google/gemma-4-26b-a4b-it", "label": "Gemma 4 26B" }
+            {
+                "provider": "openrouter",
+                "model": "qwen/qwen3.6-flash",
+                "label": "Qwen3.6 Flash",
+                "default": true
+            },
+            {
+                "provider": "openrouter",
+                "model": "google/gemma-4-31b-it",
+                "label": "Gemma 4 31B"
+            },
+            {
+                "provider": "openrouter",
+                "model": "google/gemma-4-26b-a4b-it",
+                "label": "Gemma 4 26B"
+            }
         ]
     },
     "mcp": [
@@ -51,7 +64,10 @@
         "store-overview"
     ],
     "startView": "order-summary",
-    "envMap": { "ai": "app", "mcp.woo": "agent" },
+    "envMap": {
+        "ai": "app",
+        "mcp.woo": "agent"
+    },
     "views": [
         {
             "id": "order-summary",
@@ -61,19 +77,50 @@
                     "kind": "kpi",
                     "title": "Orders overview",
                     "subtitle": "Live store data",
-                    "source": { "server": "woo", "tool": "get_orders_report" },
+                    "source": {
+                        "server": "woo",
+                        "tool": "get_orders_report"
+                    },
                     "cards": [
-                        { "label": "Total orders", "description": "All statuses", "value": "all_orders" },
-                        { "label": "Pending", "description": "Awaiting payment", "value": "statuses.slug=pending.total", "note": "statuses.slug=pending.percent", "noteFormat": "percent", "noteLabel": " of total" },
-                        { "label": "Processing", "description": "Currently processing", "value": "statuses.slug=processing.total", "note": "statuses.slug=processing.percent", "noteFormat": "percent", "noteLabel": " of total" },
-                        { "label": "Completed", "description": "Successfully completed", "value": "statuses.slug=completed.total", "note": "statuses.slug=completed.percent", "noteFormat": "percent", "noteLabel": " of total" }
+                        {
+                            "label": "Total orders",
+                            "description": "All statuses",
+                            "value": "all_orders"
+                        },
+                        {
+                            "label": "Pending",
+                            "description": "Awaiting payment",
+                            "value": "statuses.slug=pending.total",
+                            "note": "statuses.slug=pending.percent",
+                            "noteFormat": "percent",
+                            "noteLabel": " of total"
+                        },
+                        {
+                            "label": "Processing",
+                            "description": "Currently processing",
+                            "value": "statuses.slug=processing.total",
+                            "note": "statuses.slug=processing.percent",
+                            "noteFormat": "percent",
+                            "noteLabel": " of total"
+                        },
+                        {
+                            "label": "Completed",
+                            "description": "Successfully completed",
+                            "value": "statuses.slug=completed.total",
+                            "note": "statuses.slug=completed.percent",
+                            "noteFormat": "percent",
+                            "noteLabel": " of total"
+                        }
                     ]
                 },
                 {
                     "kind": "chart",
                     "title": "Orders by status",
                     "subtitle": "All time",
-                    "source": { "server": "woo", "tool": "get_orders_report" },
+                    "source": {
+                        "server": "woo",
+                        "tool": "get_orders_report"
+                    },
                     "rows": "statuses",
                     "category": "name",
                     "value": "total",
@@ -82,23 +129,68 @@
                 {
                     "kind": "table",
                     "title": "Last 5 orders",
-                    "source": { "server": "woo", "tool": "list_orders", "args": { "sort": "date", "limit": 5, "fields": "id,number,date_created,status,total,billing" } },
+                    "source": {
+                        "server": "woo",
+                        "tool": "list_orders",
+                        "args": {
+                            "sort": "date",
+                            "limit": 5,
+                            "fields": "id,number,date_created,status,total,billing"
+                        }
+                    },
                     "rows": "items",
                     "limit": 5,
                     "columns": [
-                        { "label": "Order", "fields": ["number"] },
-                        { "label": "Date", "fields": ["date_created"], "format": "date" },
-                        { "label": "Customer", "fields": ["billing.first_name", "billing.last_name"] },
-                        { "label": "Status", "fields": ["status"] },
-                        { "label": "Total", "fields": ["total"], "format": "money" }
+                        {
+                            "label": "Order",
+                            "fields": [
+                                "number"
+                            ]
+                        },
+                        {
+                            "label": "Date",
+                            "fields": [
+                                "date_created"
+                            ],
+                            "format": "date"
+                        },
+                        {
+                            "label": "Customer",
+                            "fields": [
+                                "billing.first_name",
+                                "billing.last_name"
+                            ]
+                        },
+                        {
+                            "label": "Status",
+                            "fields": [
+                                "status"
+                            ]
+                        },
+                        {
+                            "label": "Total",
+                            "fields": [
+                                "total"
+                            ],
+                            "format": "money"
+                        }
                     ],
                     "emptyText": "No orders yet."
                 }
             ],
             "followUps": [
-                { "label": "Top 10 orders", "view": "top-orders" },
-                { "label": "Top 10 customers", "view": "top-customers" },
-                { "label": "Explain the pending orders", "prompt": "Explain the pending orders and what I should do about them" }
+                {
+                    "label": "Top 10 orders",
+                    "view": "top-orders"
+                },
+                {
+                    "label": "Top 10 customers",
+                    "view": "top-customers"
+                },
+                {
+                    "label": "Explain the pending orders",
+                    "prompt": "Explain the pending orders and what I should do about them"
+                }
             ]
         },
         {
@@ -109,23 +201,68 @@
                     "kind": "table",
                     "title": "Top 10 orders",
                     "subtitle": "By order total",
-                    "source": { "server": "woo", "tool": "list_orders", "args": { "sort": "total", "limit": 10, "fields": "id,number,date_created,status,total,billing" } },
+                    "source": {
+                        "server": "woo",
+                        "tool": "list_orders",
+                        "args": {
+                            "sort": "total",
+                            "limit": 10,
+                            "fields": "id,number,date_created,status,total,billing"
+                        }
+                    },
                     "rows": "items",
                     "columns": [
-                        { "label": "Order", "fields": ["number"] },
-                        { "label": "Date", "fields": ["date_created"], "format": "date" },
-                        { "label": "Customer", "fields": ["billing.first_name", "billing.last_name"] },
-                        { "label": "Status", "fields": ["status"] },
-                        { "label": "Total", "fields": ["total"], "format": "money" }
+                        {
+                            "label": "Order",
+                            "fields": [
+                                "number"
+                            ]
+                        },
+                        {
+                            "label": "Date",
+                            "fields": [
+                                "date_created"
+                            ],
+                            "format": "date"
+                        },
+                        {
+                            "label": "Customer",
+                            "fields": [
+                                "billing.first_name",
+                                "billing.last_name"
+                            ]
+                        },
+                        {
+                            "label": "Status",
+                            "fields": [
+                                "status"
+                            ]
+                        },
+                        {
+                            "label": "Total",
+                            "fields": [
+                                "total"
+                            ],
+                            "format": "money"
+                        }
                     ],
                     "caption": "From the newest {sortedFrom} orders",
                     "emptyText": "No orders yet."
                 }
             ],
             "followUps": [
-                { "label": "Order summary", "view": "order-summary" },
-                { "label": "Top 10 customers", "view": "top-customers" },
-                { "label": "Which of these are still pending?", "prompt": "Which of the top 10 orders by total are still pending?" }
+                {
+                    "label": "Order summary",
+                    "view": "order-summary"
+                },
+                {
+                    "label": "Top 10 customers",
+                    "view": "top-customers"
+                },
+                {
+                    "label": "Which of these are still pending?",
+                    "prompt": "Which of the top 10 orders by total are still pending?"
+                }
             ]
         },
         {
@@ -136,23 +273,66 @@
                     "kind": "table",
                     "title": "Top 10 customers",
                     "subtitle": "By total spent (paid orders)",
-                    "source": { "server": "woo", "tool": "top_customers", "args": { "limit": 10 } },
+                    "source": {
+                        "server": "woo",
+                        "tool": "top_customers",
+                        "args": {
+                            "limit": 10
+                        }
+                    },
                     "rows": "items",
                     "columns": [
-                        { "label": "Customer", "fields": ["name"] },
-                        { "label": "Email", "fields": ["email"] },
-                        { "label": "Orders", "fields": ["orders"], "format": "number" },
-                        { "label": "Total spent", "fields": ["total_spent"], "format": "money" },
-                        { "label": "Last order", "fields": ["last_order"], "format": "date" }
+                        {
+                            "label": "Customer",
+                            "fields": [
+                                "name"
+                            ]
+                        },
+                        {
+                            "label": "Email",
+                            "fields": [
+                                "email"
+                            ]
+                        },
+                        {
+                            "label": "Orders",
+                            "fields": [
+                                "orders"
+                            ],
+                            "format": "number"
+                        },
+                        {
+                            "label": "Total spent",
+                            "fields": [
+                                "total_spent"
+                            ],
+                            "format": "money"
+                        },
+                        {
+                            "label": "Last order",
+                            "fields": [
+                                "last_order"
+                            ],
+                            "format": "date"
+                        }
                     ],
                     "caption": "From {ordersRead} paid orders",
                     "emptyText": "No paid orders yet."
                 }
             ],
             "followUps": [
-                { "label": "Order summary", "view": "order-summary" },
-                { "label": "Top 10 orders", "view": "top-orders" },
-                { "label": "What do my top customers buy?", "prompt": "What do my top customers usually buy?" }
+                {
+                    "label": "Order summary",
+                    "view": "order-summary"
+                },
+                {
+                    "label": "Top 10 orders",
+                    "view": "top-orders"
+                },
+                {
+                    "label": "What do my top customers buy?",
+                    "prompt": "What do my top customers usually buy?"
+                }
             ]
         }
     ],
@@ -180,7 +360,13 @@
             "BarChart",
             "LineChart",
             "PieChart"
-        ]
+        ],
+        "motion": {
+            "sectionGapMs": 200,
+            "fadeMs": 200,
+            "textPace": "normal",
+            "autoScroll": "follow"
+        }
     },
     "layout": {
         "showAgentSwitcher": false,
