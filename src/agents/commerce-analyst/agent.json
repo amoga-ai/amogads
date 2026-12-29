@@ -16,7 +16,12 @@
         "prompt": "prompts/system.md",
         "parallelToolCalls": false,
         "timeZone": "UTC",
-        "maxSteps": 10
+        "maxSteps": 10,
+        "models": [
+            { "provider": "openrouter", "model": "qwen/qwen3.6-flash", "label": "Qwen3.6 Flash", "default": true },
+            { "provider": "openrouter", "model": "google/gemma-4-31b-it", "label": "Gemma 4 31B" },
+            { "provider": "openrouter", "model": "google/gemma-4-26b-a4b-it", "label": "Gemma 4 26B" }
+        ]
     },
     "mcp": [
         {

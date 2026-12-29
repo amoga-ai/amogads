@@ -295,7 +295,8 @@
             "mode": "none",
             "parallelToolCalls": false,
             "maxSteps": 10,
-            "timeZone": "UTC"
+            "timeZone": "UTC",
+            "models": []
           },
           "description": "AI model settings.",
           "type": "object",
@@ -348,6 +349,47 @@
               "description": "Time zone for \"today\" in the AI's instructions; match the store's data (e.g. UTC).",
               "type": "string",
               "maxLength": 64
+            },
+            "models": {
+              "default": [],
+              "description": "Models the user can pick under the message box (provider, then model); fixed after the first message of a chat. Empty = no picker.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "openrouter"
+                    ],
+                    "description": "Provider of this model."
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "Model id at the provider, e.g. google/gemma-4-31b-it."
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "Name shown in the chat model picker, e.g. Gemma 4 31B."
+                  },
+                  "default": {
+                    "default": false,
+                    "description": "Selected when a new chat opens (one model at most).",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "model",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

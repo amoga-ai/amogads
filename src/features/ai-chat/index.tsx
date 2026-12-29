@@ -10,6 +10,7 @@ import { Main } from '@/components/layout/main'
 import { FileUploadProgress } from '@/features/Message/components/chat/file-upload-progress'
 import { AGENT_CARDS } from '@/agents/cards'
 import { CHAT_AGENTS as agents } from '@/agents/chat-agents'
+import { AgentModelPicker, useModelChoice } from './components/AgentModelPicker'
 import { welcomeText } from '@/agents/chat-agents'
 import { useSession } from 'next-auth/react'
 import { FollowUpButtons, useAgentViews, viewCards } from './agent-views'
@@ -60,6 +61,7 @@ function toMessage(m: UIMessage, answered: boolean): Message {
         // Some models leak their thinking tags into the answer; never show them
         .replace(/<think>[\s\S]*?<\/think>/gi, '')
         .replace(/<\/?think>/gi, '')
+        // Some models write HTML line breaks; show them as real line breaks
         .replace(/<br\s*\/?>/gi, '\n')
         .trim()
   const approvalPart = m.parts.find((p) => p.type === 'data-approval') as { data: AgentApproval } | undefined
@@ -136,6 +138,8 @@ export function AiChat() {
 
   // A new chat id (and so a new agent session) for each agent and each "New chat".
   const chatId = `${agentId}-${chatKey}`
+  // The model for this chat (agent.json ai.models); sent with every request, fixed after the first message
+  const modelChoice = useModelChoice(agent, chatKey)
   const transport = useMemo(
     () =>
       agent.type === 'workflow' && agent.api
@@ -143,9 +147,14 @@ export function AiChat() {
           api: agent.api,
           maxConsecutiveErrors: 5,
           prepareReconnectToStreamRequest: agent.internal ? ({ api }) => ({ api: toRunStreamUrl(api) }) : undefined,
+          // Every request carries this chat's model choice (the server accepts only the agent's models)
+          prepareSendMessagesRequest: ({ messages, body, headers }) => ({
+            body: { messages, ...body, model: modelChoice.ref.current ?? undefined },
+            headers,
+          }),
         })
         : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
-    [agentId, agent]
+    [agentId, agent, modelChoice.ref]
   )
   const { messages, sendMessage, setMessages, addToolApprovalResponse, status, error } = useChat({
     id: chatId,
@@ -490,6 +499,14 @@ export function AiChat() {
                 onNewChat={resetChat}
                 inputRef={inputRef}
                 agentId={agentId}
+                leftControls={
+                  <AgentModelPicker
+                    models={agent.models ?? []}
+                    value={modelChoice.choice}
+                    onChange={modelChoice.setChoice}
+                    locked={messages.length > 0}
+                  />
+                }
                 setAgentId={(id) => {
                   setAgentId(id)
                   resetChat()

@@ -139,6 +139,20 @@ const aiSchema = z
             }, 'Use a time zone name like UTC or Asia/Kolkata')
             .default('UTC')
             .describe('Time zone for "today" in the AI\'s instructions; match the store\'s data (e.g. UTC).'),
+        models: z
+            .array(
+                z
+                    .object({
+                        provider: z.enum(['openrouter']).describe('Provider of this model.'),
+                        model: z.string().min(1).max(120).describe('Model id at the provider, e.g. google/gemma-4-31b-it.'),
+                        label: z.string().min(1).max(60).describe('Name shown in the chat model picker, e.g. Gemma 4 31B.'),
+                        default: z.boolean().default(false).describe('Selected when a new chat opens (one model at most).'),
+                    })
+                    .strict(),
+            )
+            .max(20)
+            .default([])
+            .describe('Models the user can pick under the message box (provider, then model); fixed after the first message of a chat. Empty = no picker.'),
     })
     .strict()
 
@@ -296,7 +310,7 @@ const internalAgentSchema = z
             .strict()
             .describe('Which server code runs the agent.'),
         ai: aiSchema
-            .default({ mode: 'none', parallelToolCalls: false, maxSteps: 10, timeZone: 'UTC' })
+            .default({ mode: 'none', parallelToolCalls: false, maxSteps: 10, timeZone: 'UTC', models: [] })
             .describe('AI model settings.'),
         mcp: z.array(mcpServerSchema).max(5).default([]).describe('MCP servers (external APIs) the agent uses, with allowed tools.'),
         skills: z
@@ -388,6 +402,10 @@ export const AgentSettingsSchema = z
                 if (ai.provider === 'openrouter' && !env.includes('OPENROUTER_API_KEY')) {
                     ctx.addIssue({ code: 'custom', path: ['env'], message: 'OpenRouter agents must list OPENROUTER_API_KEY in env' })
                 }
+                // Model picker list: no duplicates, at most one default
+                const modelKeys = ai.models.map((m) => `${m.provider}:${m.model}`)
+                if (new Set(modelKeys).size !== modelKeys.length) ctx.addIssue({ code: 'custom', path: ['ai', 'models'], message: 'Each model can be listed once' })
+                if (ai.models.filter((m) => m.default).length > 1) ctx.addIssue({ code: 'custom', path: ['ai', 'models'], message: 'Only one model can be the default' })
             }
             if (mcp.length && ai.mode !== 'model') {
                 ctx.addIssue({ code: 'custom', path: ['mcp'], message: 'MCP servers need an AI agent (ai.mode "model")' })
@@ -456,3 +474,6 @@ export const AgentSettingsSchema = z
 
 export type AgentSettings = z.infer<typeof AgentSettingsSchema>
 export const AGENT_CHANNEL_HEADER = 'x-agent-channel'
+
+// Id of a picker model, e.g. "openrouter:google/gemma-4-31b-it" (sent by the chat, checked by the server)
+export const modelKey = (m: { provider: string; model: string }) => `${m.provider}:${m.model}`

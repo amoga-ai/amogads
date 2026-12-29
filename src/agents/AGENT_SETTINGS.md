@@ -50,7 +50,7 @@ Generated from `src/agents/types.ts` by `pnpm agents:settings`. Do not edit by h
 | `type` | "internal" |  | yes | internal = code in src/agents/<id>; external = a remote AG-UI agent. |
 | `internal` | object |  | yes | Which server code runs the agent. |
 | `internal.workflow` | text |  | yes | Server code registered for this agent (its workflow name). |
-| `ai` | object | `{"mode":"none","parallelToolCalls":false,"maxSteps":10,"timeZone":"UTC"}` |  | AI model settings. |
+| `ai` | object | `{"mode":"none","parallelToolCalls":false,"maxSteps":10,"timeZone":"UTC","models":[]}` |  | AI model settings. |
 | `ai.mode` | "none" \| "model" |  | yes | none = fixed steps, no AI; model = an AI model answers. |
 | `ai.provider` | "openrouter" |  |  | AI provider (needs its API key in env, e.g. OPENROUTER_API_KEY). |
 | `ai.modelEnv` | text |  |  | Env name holding the model name (overrides defaultModel when set). |
@@ -59,6 +59,11 @@ Generated from `src/agents/types.ts` by `pnpm agents:settings`. Do not edit by h
 | `ai.parallelToolCalls` | true / false | `false` |  | Let the model call several tools at once. |
 | `ai.maxSteps` | whole number 1–25 | `10` |  | Most model steps (tool calls + answer) per question. |
 | `ai.timeZone` | text (max 64) | `"UTC"` |  | Time zone for "today" in the AI's instructions; match the store's data (e.g. UTC). |
+| `ai.models` | list (max 20) | `[]` |  | Models the user can pick under the message box (provider, then model); fixed after the first message of a chat. Empty = no picker. |
+| `ai.models[].provider` | "openrouter" |  | yes | Provider of this model. |
+| `ai.models[].model` | text (max 120) |  | yes | Model id at the provider, e.g. google/gemma-4-31b-it. |
+| `ai.models[].label` | text (max 60) |  | yes | Name shown in the chat model picker, e.g. Gemma 4 31B. |
+| `ai.models[].default` | true / false | `false` |  | Selected when a new chat opens (one model at most). |
 | `mcp` | list (max 5) | `[]` |  | MCP servers (external APIs) the agent uses, with allowed tools. |
 | `mcp[].name` | text |  | yes | Short server name; tools reach the AI as <name>_<tool>, e.g. woo_list_orders. |
 | `mcp[].urlEnv` | text |  | yes | Env name holding the MCP URL. |

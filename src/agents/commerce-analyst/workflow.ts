@@ -10,13 +10,16 @@ import { readUiScope, uiTools, readSuggestScope, suggestTools, followUpsDone } f
 
 const AGENT_ID = settings.id
 
-// Creates the model inside the model step (the API key is read there, never saved)
-async function createModel() {
-    'use step'
-    return openRouterModel(AGENT_ID)
+// Returns the model step for this chat's model choice; only the choice id travels with the step,
+// the model (and its API key) is created inside the step
+function modelFor(choice?: string) {
+    return async () => {
+        'use step'
+        return openRouterModel(AGENT_ID, choice)
+    }
 }
 
-export async function commerceAnalyst(messages: UIMessage[]) {
+export async function commerceAnalyst(messages: UIMessage[], modelChoice?: string) {
     'use workflow'
 
     const [prompt, skills, mcpTools, ui, suggest, today] = await Promise.all([
@@ -29,7 +32,7 @@ export async function commerceAnalyst(messages: UIMessage[]) {
     ])
 
     const agent = new WorkflowAgent({
-        model: createModel,
+        model: modelFor(modelChoice),
         instructions: [prompt, today, skillsPrompt(skills), ui.instructions, suggest.instructions].filter(Boolean).join('\n\n'),
         tools: { ...mcpTools, ...skillTools, ...(ui.enabled ? uiTools(AGENT_ID) : {}), ...(suggest.enabled ? suggestTools(AGENT_ID) : {}) },
         includeMessagesInToolExecution: false,

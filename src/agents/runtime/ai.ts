@@ -4,8 +4,8 @@ import path from 'node:path'
 import { createOpenAI } from '@ai-sdk/openai'
 import { FatalError } from 'workflow'
 import { getAgent } from '../registry'
-import type { AgentSettings } from '../types'
 import { envNotSetMessage, readAgentEnv } from './env'
+import { modelKey, type AgentSettings } from '../types'
 
 type AiAgent = AgentSettings & { type: 'internal' }
 
@@ -16,13 +16,28 @@ function aiAgent(agentId: string): AiAgent {
     return agent
 }
 
+// The model picker entry for a chosen id, if it is in the agent's ai.models list
+export function findModelChoice(agent: AiAgent, choice: unknown) {
+    return typeof choice === 'string' ? agent.ai.models.find((m) => modelKey(m) === choice) : undefined
+}
+
+// Which model a run uses: the user's choice (from ai.models), else modelEnv, else the ai.models default, else defaultModel
+function pickModelName(agent: AiAgent, choice?: string): string | undefined {
+    return (
+        findModelChoice(agent, choice)?.model ||
+        (agent.ai.modelEnv && readAgentEnv(agent, agent.ai.modelEnv)) ||
+        agent.ai.models.find((m) => m.default)?.model ||
+        agent.ai.defaultModel
+    )
+}
+
 // The agent's model: name from its modelEnv, else defaultModel. Call it only inside the agent's model step,
 // so the API key is read from env there and never saved in the workflow tables.
-export function openRouterModel(agentId: string) {
+export function openRouterModel(agentId: string, choice?: string) {
     const agent = aiAgent(agentId)
     const apiKey = readAgentEnv(agent, 'OPENROUTER_API_KEY')
     if (!apiKey) throw new FatalError(envNotSetMessage(agent, 'OPENROUTER_API_KEY'))
-    const modelName = (agent.ai.modelEnv && readAgentEnv(agent, agent.ai.modelEnv)) || agent.ai.defaultModel
+    const modelName = pickModelName(agent, choice)
     if (!modelName) throw new FatalError(`No model set for "${agentId}"`)
     return createOpenAI({ baseURL: 'https://openrouter.ai/api/v1', apiKey }).chat(modelName)
 }

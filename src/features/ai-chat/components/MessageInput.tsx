@@ -46,6 +46,8 @@ interface MessageInputProps {
   setAgentId?: (id: string) => void
   placeholder?: string
   hideSelectors?: boolean
+  /** Extra controls at the start of the row under the box (e.g. the agent's provider/model picker); shown even with hideSelectors */
+  leftControls?: React.ReactNode
 }
 
 export function MessageInput({
@@ -78,6 +80,7 @@ export function MessageInput({
   setAgentId,
   hideSelectors,
   placeholder,
+  leftControls,
 }: MessageInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -185,6 +188,7 @@ export function MessageInput({
         {/* Controls row */}
         <div className='flex items-center justify-between gap-1 mt-1 flex-wrap sm:flex-nowrap'>
           <div className='flex items-center gap-1 flex-wrap sm:flex-nowrap'>
+            {leftControls}
             {!hideSelectors && (setAgentId ? (
               <AgentSelector
                 agentId={agentId ?? ''}
