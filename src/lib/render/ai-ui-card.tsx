@@ -2,7 +2,7 @@
 // AiUiCard: draws the AI chart spec live while the AI writes it, then the checked spec; theme colours only
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Spec } from '@json-render/react'
-import { Skeleton } from '@/design-system/components/ui/skeleton'
+import { Loader2 } from 'lucide-react'
 import { PlaygroundRenderer } from './renderer'
 import { registry } from './registry'
 
@@ -91,12 +91,11 @@ class UiErrorBoundary extends Component<
     }
 }
 
-// Placeholder shown until the spec has something drawable
+// Placeholder until the chart has something drawable: a small neutral spinner
 function AiUiSkeleton() {
     return (
-        <div className='w-full space-y-3' aria-busy='true'>
-            <Skeleton className='h-5 w-40' />
-            <Skeleton className='h-56 w-full' />
+        <div className='flex h-40 w-full items-center justify-center' role='status' aria-busy='true' aria-label='Loading chart'>
+            <Loader2 className='size-5 animate-spin text-muted-foreground motion-reduce:animate-none' aria-hidden='true' />
         </div>
     )
 }
