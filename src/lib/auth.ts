@@ -1,11 +1,36 @@
-// NextAuth config (server only); the id helper now lives in uuid.ts so browser code doesn't pull in this file
+// NextAuth config (server only): Google + email/password (user_catalog via PostgREST); the id helper lives in uuid.ts
 import { NextAuthOptions } from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
+import CredentialsProvider from 'next-auth/providers/credentials'
+import { z } from 'zod'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { stringToUuid } from '@/lib/uuid'
+import { CatalogUser, displayName, findUserByEmail, UserCatalogError, verifyLogin } from '@/lib/user-catalog'
 
 // Kept so server files that import stringToUuid from '@/lib/auth' still work
 export { stringToUuid }
+
+// user_catalog details carried into the session; user_uuid + email are the data scope filters
+type CatalogInfo = Pick<CatalogUser, 'user_id' | 'user_uuid' | 'roles'>
+type UserWithCatalog = { catalog?: CatalogInfo | null }
+
+const toCatalogInfo = (u: CatalogUser): CatalogInfo => ({ user_id: u.user_id, user_uuid: u.user_uuid, roles: u.roles })
+
+const loginSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(200),
+})
+
+// Looks up a Google user's user_catalog row; login still works if this fails
+async function catalogForEmail(email: string): Promise<CatalogInfo | null> {
+  try {
+    const found = await findUserByEmail(email)
+    return found ? toCatalogInfo(found) : null
+  } catch (err) {
+    console.error('[NextAuth] user_catalog lookup failed:', err instanceof Error ? err.message : err)
+    return null
+  }
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -21,8 +46,37 @@ export const authOptions: NextAuthOptions = {
       },
       checks: ['none'],
     }),
+    // Email + password checked against user_catalog
+    CredentialsProvider({
+      id: 'credentials',
+      name: 'Email',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        const parsed = loginSchema.safeParse(credentials)
+        if (!parsed.success) return null
+
+        try {
+          const user = await verifyLogin(parsed.data.email, parsed.data.password)
+          if (!user) return null // wrong email/password or blocked status (same message for all)
+          return {
+            id: user.user_uuid || String(user.user_id),
+            email: user.user_email,
+            name: displayName(user),
+            image: null,
+            catalog: toCatalogInfo(user),
+          }
+        } catch (err) {
+          const message = err instanceof UserCatalogError ? `${err.code}: ${err.message}` : err instanceof Error ? err.message : err
+          console.error('[NextAuth] Email login failed:', message)
+          throw new Error('LoginUnavailable')
+        }
+      },
+    }),
   ],
-  secret: process.env.NEXTAUTH_SECRET || 'secret_next_auth_shadcn_admin_key_2026_super_secure',
+  secret: process.env.NEXTAUTH_SECRET,
   session: {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60, // 30 days
@@ -47,11 +101,11 @@ export const authOptions: NextAuthOptions = {
         const cookieStore = await cookies()
         const isMobileAuth = cookieStore.get('mobile_auth')?.value === 'true' || url.includes('is_mobile=true')
         if (isMobileAuth) {
-          console.log('📱 [NextAuth Redirect Callback] Mobile auth detected. Redirecting to /auth/callback?is_mobile=true')
+          console.log('[NextAuth Redirect Callback] Mobile auth detected. Redirecting to /auth/callback?is_mobile=true')
           return `${effectiveBaseUrl}/auth/callback?is_mobile=true&next=/`
         }
       } catch (err) {
-        console.error('❌ [NextAuth Redirect Callback] Error inspecting cookies:', err)
+        console.error('[NextAuth Redirect Callback] Error inspecting cookies:', err)
       }
 
       if (url.includes('/auth/callback')) return url
@@ -93,12 +147,20 @@ export const authOptions: NextAuthOptions = {
       }
       return true
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.id = stringToUuid(user.id || user.email!)
         token.email = user.email
         token.name = user.name
         token.picture = user.image
+
+        // Email login brings its catalog row; Google users are looked up by email
+        const fromLogin = (user as UserWithCatalog).catalog
+        const catalog = fromLogin ?? (user.email ? await catalogForEmail(user.email.toLowerCase()) : null)
+        token.provider = account?.provider ?? null
+        token.userId = catalog?.user_id ?? null
+        token.userUuid = catalog?.user_uuid ?? null
+        token.roles = catalog?.roles ?? null
       } else if (token.sub && !stringToUuid(token.sub)) {
         token.id = stringToUuid(token.sub)
       }
@@ -107,8 +169,13 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         const canonicalId = stringToUuid((token.id || token.sub || session.user.email) as string)
-          ; (session.user as any).id = canonicalId
-          ; (session.user as any).picture = token.picture || token.image
+        const u = session.user as any
+        u.id = canonicalId
+        u.picture = token.picture || token.image
+        u.provider = token.provider ?? null
+        u.userId = token.userId ?? null
+        u.userUuid = token.userUuid ?? null
+        u.roles = token.roles ?? null
       }
       return session
     },

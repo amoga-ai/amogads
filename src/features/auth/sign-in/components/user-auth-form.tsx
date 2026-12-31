@@ -1,23 +1,21 @@
 'use client'
 
+// Sign-in form: email + password via NextAuth (checked against user_catalog), plus the configured OAuth providers
 import { signIn } from 'next-auth/react'
 import { useState, useEffect } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Loader2, LogIn, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { FcGoogle } from 'react-icons/fc'
 import { FaGithub, FaDiscord, FaApple, FaSlack, FaTwitter } from 'react-icons/fa'
-import { useAuthStore } from '@/stores/auth-store'
 import { useEmailSettingsStore } from '@/features/email-settings/store'
 import { AuthProviderConfig } from '@/features/email-settings/types'
-import { sleep, cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { handleAuthRedirect } from '@/services/auth-redirect.service'
 import {
   Form,
   FormControl,
@@ -29,15 +27,19 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 
+// Login only checks that fields are filled; length rules apply at sign-up, so older accounts can still log in
 const formSchema = z.object({
   email: z.email({
     error: (iss) => (iss.input === '' ? 'Please enter your email.' : undefined),
   }),
-  password: z
-    .string()
-    .min(1, 'Please enter your password.')
-    .min(7, 'Password must be at least 7 characters long.'),
+  password: z.string().min(1, 'Please enter your password.'),
 })
+
+// Messages for NextAuth error codes (same message for wrong email or wrong password)
+const LOGIN_ERRORS: Record<string, string> = {
+  CredentialsSignin: 'Wrong email or password.',
+  LoginUnavailable: 'Login is not available right now. Please try again shortly.',
+}
 
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
@@ -50,8 +52,8 @@ export function UserAuthForm({
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [activeLoadingProvider, setActiveLoadingProvider] = useState<string | null>(null)
-  const router = useRouter()
-  const { auth } = useAuthStore()
+  const searchParams = useSearchParams()
+  const emailParam = searchParams ? searchParams.get('email') || '' : ''
 
   const [mounted, setMounted] = useState(false)
   const { config } = useEmailSettingsStore()
@@ -161,7 +163,7 @@ export function UserAuthForm({
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: '',
+      email: emailParam,
       password: '',
     },
   })
@@ -170,60 +172,31 @@ export function UserAuthForm({
     setIsLoading(true)
 
     try {
-      const supabase = createClient()
+      const storedRedirect =
+        typeof window !== 'undefined' ? sessionStorage.getItem('post_login_redirect') : null
+      const destination = redirectTo || storedRedirect || '/'
 
-      // Check if email exists in profiles table (our records)
-      const { data: profileList } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('email', data.email)
+      const res = await signIn('credentials', {
+        email: data.email.trim(),
+        password: data.password,
+        redirect: false,
+        callbackUrl: destination,
+      })
 
-      const emailExists = profileList && profileList.length > 0
-
-      if (!emailExists) {
-        toast.error('Account not found in our records. Redirecting to Sign Up...')
-        await sleep(1500)
-        router.push(`/sign-up?email=${encodeURIComponent(data.email)}`)
+      if (!res || res.error) {
+        toast.error(LOGIN_ERRORS[res?.error ?? ''] || 'Sign in failed. Please try again.')
         return
       }
 
-      const { data: authData, error } = await supabase.auth.signInWithPassword({
-        email: data.email,
-        password: data.password,
-      })
-
-      if (error) {
-        throw error
-      }
-
-      const user = authData.user
-      if (!user) throw new Error('No user returned from sign in.')
-
-      auth.setUser({
-        id: user.id,
-        accountNo: user.id,
-        email: user.email!,
-        name: user.user_metadata?.name || user.user_metadata?.full_name || user.email!.split('@')[0],
-        picture: user.user_metadata?.avatar_url || undefined,
-        role: ['user'],
-        exp: Date.now() + 24 * 60 * 60 * 1000,
-      })
-      auth.setAccessToken(authData.session?.access_token || 'mock-access-token')
-
-      const storedRedirect =
-        typeof window !== 'undefined'
-          ? sessionStorage.getItem('post_login_redirect')
-          : null
-      const destination = redirectTo || storedRedirect || undefined
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('post_login_redirect')
       }
-      handleAuthRedirect(router, destination)
-
-      toast.success(`Welcome back, ${user.email}!`)
+      toast.success(`Welcome back, ${data.email.trim()}!`)
+      // Full reload so every part of the app picks up the new session (same as Google login)
+      window.location.assign(res.url || destination)
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Sign in failed. Please check your credentials.'
-      toast.error(message)
+      console.error('Sign in error:', err instanceof Error ? err.message : err)
+      toast.error('Sign in failed. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -243,7 +216,7 @@ export function UserAuthForm({
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input placeholder='name@example.com' {...field} />
+                <Input placeholder='name@example.com' autoComplete='email' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -256,7 +229,7 @@ export function UserAuthForm({
             <FormItem className='relative'>
               <FormLabel>Password</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput placeholder='********' autoComplete='current-password' {...field} />
               </FormControl>
               <FormMessage />
               <Link

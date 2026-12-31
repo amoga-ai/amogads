@@ -1,15 +1,17 @@
 'use client'
 
+// Sign-up form: creates the user in user_catalog via /api/auth/signup, then logs in with email + password (NextAuth)
 import { signIn } from 'next-auth/react'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import Link from 'next/link'
 import { Loader2, UserPlus, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { FcGoogle } from 'react-icons/fc'
 import { FaGithub, FaDiscord, FaApple, FaSlack, FaTwitter } from 'react-icons/fa'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,19 +24,19 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
-import { useAuthStore } from '@/stores/auth-store'
 import { useEmailSettingsStore } from '@/features/email-settings/store'
 import { AuthProviderConfig } from '@/features/email-settings/types'
-import { createClient } from '@/lib/supabase/client'
 
+// Same minimum as the server default (AUTH_PASSWORD_MIN_LENGTH); server errors are still shown if it differs
+const MIN_PASSWORD = 8
 
 const formSchema = z
   .object({
-    email: z.string().email('Please enter a valid email.'),
+    email: z.string().trim().email('Please enter a valid email.'),
     password: z
       .string()
       .min(1, 'Please enter your password.')
-      .min(7, 'Password must be at least 7 characters long.'),
+      .min(MIN_PASSWORD, `Password must be at least ${MIN_PASSWORD} characters long.`),
     confirmPassword: z.string().min(1, 'Please confirm your password.'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -42,17 +44,19 @@ const formSchema = z
     path: ['confirmPassword'],
   })
 
+type FormValues = z.infer<typeof formSchema>
+type SignupResponse = { ok: boolean; error?: string; fieldErrors?: Partial<Record<keyof FormValues, string[]>> }
+
 export function SignUpForm({
   className,
   ...props
 }: React.HTMLAttributes<HTMLFormElement>) {
   const [isLoading, setIsLoading] = useState(false)
   const [activeLoadingProvider, setActiveLoadingProvider] = useState<string | null>(null)
+  const [duplicateEmail, setDuplicateEmail] = useState<string | null>(null)
 
-  const router = useRouter()
   const searchParams = useSearchParams()
   const emailParam = searchParams ? searchParams.get('email') || '' : ''
-  const { setUser, setAccessToken } = useAuthStore((state) => state.auth)
 
   const [mounted, setMounted] = useState(false)
   const { config } = useEmailSettingsStore()
@@ -147,7 +151,7 @@ export function SignUpForm({
     }
   }
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       email: emailParam,
@@ -162,61 +166,48 @@ export function SignUpForm({
     }
   }, [emailParam, form])
 
-  async function onSubmit(data: z.infer<typeof formSchema>) {
+  async function onSubmit(data: FormValues) {
     setIsLoading(true)
+    setDuplicateEmail(null)
 
     try {
-      const supabase = createClient()
-
-      // Sign up the user
-      const { data: authData, error } = await supabase.auth.signUp({
-        email: data.email,
-        password: data.password,
-        options: {
-          data: {
-            name: data.email.split('@')[0],
-          },
-        },
+      // 1. Create the user in user_catalog
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
       })
+      const result = (await res.json().catch(() => ({ ok: false }))) as SignupResponse
 
-      if (error) {
-        if (error.message?.includes('already registered')) {
-          toast.error('This email is already registered. Please sign in instead.')
-          router.push(`/sign-in?email=${encodeURIComponent(data.email)}`)
-          return
+      if (!res.ok || !result.ok) {
+        // Show server field errors under the matching inputs
+        for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
+          if (messages?.[0]) form.setError(field as keyof FormValues, { message: messages[0] })
         }
-        throw error
-      }
-
-      const user = authData.user
-      if (!user) throw new Error('Registration failed.')
-
-      await new Promise((resolve) => setTimeout(resolve, 500))
-
-      if (!authData.session) {
-        toast.info('Verification link sent! Please check your email.')
-        router.replace('/auth/sign-in')
+        if (res.status === 409) setDuplicateEmail(data.email.trim())
+        toast.error(result.error || 'Registration failed. Please try again.')
         return
       }
 
-      setUser({
-        id: user.id,
-        accountNo: user.id,
-        email: user.email!,
-        name: user.user_metadata?.name || user.email!.split('@')[0],
-        picture: user.user_metadata?.avatar_url || undefined,
-        role: ['user'],
-        exp: Date.now() + 24 * 60 * 60 * 1000,
+      // 2. Log in with the new account (NextAuth email + password)
+      const login = await signIn('credentials', {
+        email: data.email.trim(),
+        password: data.password,
+        redirect: false,
+        callbackUrl: '/',
       })
+      if (!login || login.error) {
+        toast.info('Account created. Please sign in.')
+        window.location.assign(`/sign-in?email=${encodeURIComponent(data.email.trim())}`)
+        return
+      }
 
-      setAccessToken(authData.session.access_token)
-
-      router.replace('/')
-      toast.success(`Account created for ${data.email}!`)
+      toast.success(`Account created for ${data.email.trim()}!`)
+      // Full reload so every part of the app picks up the new session (same as Google login)
+      window.location.assign(login.url || '/')
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Registration failed. Please try again.'
-      console.error('Signup error:', err)
-      toast.error(message)
+      console.error('Signup error:', err instanceof Error ? err.message : err)
+      toast.error('Registration failed. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -236,9 +227,17 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input placeholder='name@example.com' {...field} />
+                <Input placeholder='name@example.com' autoComplete='email' {...field} />
               </FormControl>
               <FormMessage />
+              {duplicateEmail && (
+                <Link
+                  href={`/sign-in?email=${encodeURIComponent(duplicateEmail)}`}
+                  className='text-sm font-medium text-primary hover:underline'
+                >
+                  Sign in instead
+                </Link>
+              )}
             </FormItem>
           )}
         />
@@ -249,7 +248,7 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>Password</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput placeholder='********' autoComplete='new-password' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -262,7 +261,7 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>Confirm Password</FormLabel>
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput placeholder='********' autoComplete='new-password' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

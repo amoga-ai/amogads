@@ -177,6 +177,7 @@
     "@zrimo/viewer": "^0.1.1",
     "ai": "^7.1.17",
     "axios": "^1.18.0",
+    "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.1.1",
