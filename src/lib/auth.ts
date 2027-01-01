@@ -1,24 +1,32 @@
-// NextAuth config (server only): Google + email/password on user_catalog, session fields and scope helpers
-import { NextAuthOptions, getServerSession } from 'next-auth'
+// NextAuth config (server only): Google + email/password on user_catalog, social mapping, session fields and scope helpers
+import { NextAuthOptions, getServerSession, type Account, type Profile, type User } from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { z } from 'zod'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { stringToUuid } from '@/lib/uuid'
 import {
-  CatalogFields, compactFields, displayName, findUserByEmail, getCatalogFields, UserCatalogError, verifyLogin,
+  CatalogFields, compactFields, displayName, findOrCreateSocialUser, findUserByEmail, getCatalogFields,
+  UserCatalogError, verifyLogin, type SocialProfile,
 } from '@/lib/user-catalog'
 import { logUserEvent } from '@/lib/user-log'
 
 // Kept so server files that import stringToUuid from '@/lib/auth' still work
 export { stringToUuid }
 
-type UserWithCatalog = { catalog?: CatalogFields | null }
+type UserWithCatalog = {
+  catalog?: CatalogFields | null
+  socialCreated?: boolean
+  social?: { provider: string; accountId: string; username: string | null } | null
+}
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
 })
+
+// Google's state and PKCE checks protect against forged logins; switch off only if the mobile flow needs it
+const GOOGLE_CHECKS_OFF = process.env.AUTH_GOOGLE_CHECKS_OFF === 'true'
 
 // Loads the session fields for a user; login still works if this fails
 async function sessionFieldsFor(userId: number | null | undefined): Promise<CatalogFields | null> {
@@ -31,7 +39,7 @@ async function sessionFieldsFor(userId: number | null | undefined): Promise<Cata
   }
 }
 
-// Google users: find their user_catalog row by email, then load the session fields
+// Fallback for sessions without catalog fields: find the user_catalog row by email
 async function catalogForEmail(email: string): Promise<CatalogFields | null> {
   try {
     const found = await findUserByEmail(email)
@@ -39,6 +47,37 @@ async function catalogForEmail(email: string): Promise<CatalogFields | null> {
   } catch (err) {
     console.error('[NextAuth] user_catalog lookup failed:', err instanceof Error ? err.message : err)
     return null
+  }
+}
+
+// Maps each social provider's profile to one shape; add a case here for a new provider
+function toSocialProfile(account: Account, profile: Profile | undefined, user: User): SocialProfile | null {
+  const p = (profile ?? {}) as Record<string, unknown>
+  const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  switch (account.provider) {
+    case 'google':
+      return {
+        provider: 'google',
+        providerAccountId: s(p.sub) ?? account.providerAccountId,
+        email: s(p.email) ?? user.email ?? '',
+        emailVerified: p.email_verified === true,
+        firstName: s(p.given_name),
+        lastName: s(p.family_name),
+        fullName: s(p.name) ?? user.name ?? null,
+        image: s(p.picture) ?? user.image ?? null,
+        username: null,
+      }
+    default:
+      // Other providers: accept only when they state the email is verified
+      return {
+        provider: account.provider,
+        providerAccountId: account.providerAccountId,
+        email: s(p.email) ?? user.email ?? '',
+        emailVerified: p.email_verified === true || p.verified_email === true,
+        fullName: s(p.name) ?? user.name ?? null,
+        image: user.image ?? null,
+        username: s(p.login) ?? s(p.username) ?? null,
+      }
   }
 }
 
@@ -54,7 +93,7 @@ export const authOptions: NextAuthOptions = {
           response_type: 'code',
         },
       },
-      checks: ['none'],
+      checks: GOOGLE_CHECKS_OFF ? ['none'] : ['pkce', 'state'],
     }),
     // Email + password checked against user_catalog
     CredentialsProvider({
@@ -115,11 +154,11 @@ export const authOptions: NextAuthOptions = {
         const cookieStore = await cookies()
         const isMobileAuth = cookieStore.get('mobile_auth')?.value === 'true' || url.includes('is_mobile=true')
         if (isMobileAuth) {
-          console.log('📱 [NextAuth Redirect Callback] Mobile auth detected. Redirecting to /auth/callback?is_mobile=true')
+          console.log('[NextAuth Redirect Callback] Mobile auth detected. Redirecting to /auth/callback?is_mobile=true')
           return `${effectiveBaseUrl}/auth/callback?is_mobile=true&next=/`
         }
       } catch (err) {
-        console.error('❌ [NextAuth Redirect Callback] Error inspecting cookies:', err)
+        console.error('[NextAuth Redirect Callback] Error inspecting cookies:', err)
       }
 
       if (url.includes('/auth/callback')) return url
@@ -127,15 +166,35 @@ export const authOptions: NextAuthOptions = {
       else if (new URL(url).origin === effectiveBaseUrl || new URL(url).origin === baseUrl) return url
       return effectiveBaseUrl
     },
-    // Creates or updates the user's profile on the server (service role); login still works if this fails
-    async signIn({ user }) {
+    async signIn({ user, account, profile }) {
       if (!user.email) return false
       const email = user.email.toLowerCase()
+
+      // Social login: find or create the user_catalog row (verified email only), then load its session fields
+      if (account && account.provider !== 'credentials') {
+        const social = toSocialProfile(account, profile, user)
+        if (!social?.email || !social.emailVerified) {
+          console.warn(`[NextAuth] ${account.provider} login refused: email missing or not verified`)
+          return '/sign-in?error=SocialEmailUnverified'
+        }
+        try {
+          const { user: row, created, allowed } = await findOrCreateSocialUser(social)
+          if (!allowed) return '/sign-in?error=AccessDenied'
+          const u = user as User & UserWithCatalog
+          u.catalog = (await sessionFieldsFor(row.user_id)) ?? { user_id: row.user_id, user_uuid: row.user_uuid, user_email: row.user_email }
+          u.socialCreated = created
+          u.social = { provider: social.provider, accountId: social.providerAccountId, username: social.username ?? null }
+        } catch (err) {
+          const message = err instanceof UserCatalogError ? `${err.code}: ${err.message}` : err instanceof Error ? err.message : err
+          console.error(`[NextAuth] ${account.provider} user mapping failed:`, message)
+          return '/sign-in?error=LoginUnavailable'
+        }
+      }
+
+      // Creates or updates the user's Supabase profile (existing flows still read it); login still works if this fails
       const supabase = getSupabaseAdmin()
       if (!supabase) return true
-
       try {
-        // Newest profile with this email (keeps the existing id if there is one)
         const { data: found, error: findError } = await supabase
           .from('profiles')
           .select('id')
@@ -168,10 +227,11 @@ export const authOptions: NextAuthOptions = {
         token.name = user.name
         token.picture = user.image
 
-        // Email login brings its catalog fields; Google users are looked up by email
+        // Logins bring their catalog fields; older paths fall back to a lookup by email
         const fromLogin = (user as UserWithCatalog).catalog
         const catalog = fromLogin ?? (user.email ? await catalogForEmail(user.email.toLowerCase()) : null)
         token.provider = account?.provider ?? null
+        token.social = (user as UserWithCatalog).social ?? null
         token.catalog = catalog ?? null
         // Kept for existing code that reads these names
         token.userId = (catalog?.user_id as number | undefined) ?? null
@@ -197,11 +257,11 @@ export const authOptions: NextAuthOptions = {
       return session
     },
   },
-  // Login and logout history in user_log (email and Google logins)
+  // Login and logout history in user_log (email and social logins)
   events: {
-    async signIn({ user }) {
-      const fromLogin = (user as UserWithCatalog).catalog
-      let userId = Number(fromLogin?.user_id) || null
+    async signIn({ user, account }) {
+      const u = user as User & UserWithCatalog
+      let userId = Number(u.catalog?.user_id) || null
       if (!userId && user.email) {
         try {
           userId = (await findUserByEmail(user.email))?.user_id ?? null
@@ -209,7 +269,9 @@ export const authOptions: NextAuthOptions = {
           userId = null
         }
       }
-      await logUserEvent('login_success', { userId, email: user.email })
+      const social = account && account.provider !== 'credentials' ? u.social ?? { provider: account.provider } : null
+      if (u.socialCreated) await logUserEvent('Register_success', { userId, email: user.email, social })
+      await logUserEvent('login_success', { userId, email: user.email, social })
     },
     async signOut({ token }) {
       const catalog = (token?.catalog ?? null) as CatalogFields | null
@@ -223,7 +285,11 @@ export const authOptions: NextAuthOptions = {
           userId = null
         }
       }
-      await logUserEvent('logout_success', { userId, email })
+      const provider = (token?.provider as string | null) ?? null
+      const social = provider && provider !== 'credentials'
+        ? ((token?.social as UserLogSocial | null) ?? { provider })
+        : null
+      await logUserEvent('logout_success', { userId, email, social })
     },
   },
   pages: {
@@ -231,6 +297,8 @@ export const authOptions: NextAuthOptions = {
     error: '/sign-in',
   },
 }
+
+type UserLogSocial = { provider: string; accountId?: string | null; username?: string | null }
 
 // ---- Session helpers for server code (route handlers, server actions) ----
 
@@ -309,7 +377,6 @@ export async function getSessionScope(): Promise<SessionScope | null> {
     business_uuid: str(c.business_uuid),
     business_number: str(c.business_number),
     business_name: str(c.business_name),
-    // A new row is created by the logged-in user, for their business
     created_user_id: num(c.user_id),
     created_user_uuid: userUuid,
     created_business_uuid: str(c.business_uuid),

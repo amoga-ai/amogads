@@ -19,6 +19,13 @@ const EVENTS: Record<UserLogEvent, { status: 'success' | 'failed'; description: 
     logout_success: { status: 'success', description: 'Logout successful' },
 }
 
+// Who the event is about; social is set for social logins (provider name, its user id, username)
+export type UserLogWho = {
+  userId?: number | null
+  email?: string | null
+  social?: { provider: string; accountId?: string | null; username?: string | null } | null
+}
+
 // user_catalog fields copied into each log row (a snapshot of the user at that moment)
 const LOG_USER_FIELDS = [
     'user_id', 'user_uuid', 'user_email', 'user_name', 'full_name', 'first_name', 'last_name', 'user_mobile', 'roles',
@@ -71,7 +78,7 @@ async function requestInfo() {
     }
 }
 
-async function writeLog(event: UserLogEvent, who: { userId?: number | null; email?: string | null }): Promise<void> {
+async function writeLog(event: UserLogEvent, who: UserLogWho): Promise<void> {
     const info = EVENTS[event]
     const [req, user] = await Promise.all([
         requestInfo(),
@@ -92,7 +99,8 @@ async function writeLog(event: UserLogEvent, who: { userId?: number | null; emai
         description: info.description,
         role: info.status === 'failed' ? 'Unknown' : (str(u.roles) ?? 'All'),
         app_name: APP_NAME,
-        // who (snapshot from user_catalog)
+        social_login_used: who.social?.provider ?? 'email',
+        social_meta: who.social ? JSON.stringify({ provider: who.social.provider, account_id: who.social.accountId ?? null, username: who.social.username ?? null }) : null,
         user_id: u.user_id != null ? String(u.user_id) : null,
         user_uuid: userUuid,
         user_email: email,
@@ -132,7 +140,7 @@ async function writeLog(event: UserLogEvent, who: { userId?: number | null; emai
 }
 
 // Records a user event; never throws and never holds up the caller for long
-export async function logUserEvent(event: UserLogEvent, who: { userId?: number | null; email?: string | null } = {}): Promise<void> {
+export async function logUserEvent(event: UserLogEvent, who: UserLogWho = {}): Promise<void> {
     if (!ENABLED) return
     try {
         await Promise.race([

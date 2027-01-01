@@ -231,5 +231,124 @@ export async function verifyLogin(email: string, password: string): Promise<Cata
     return user
 }
 
+// ---- Social login (Google now; other providers use the same shape) ----
+export type SocialProfile = {
+  provider: string            // e.g. 'google', later 'linkedin', 'facebook'
+  providerAccountId: string   // the provider's own user id (stable even if the email changes)
+  email: string
+  emailVerified: boolean
+  firstName?: string | null
+  lastName?: string | null
+  fullName?: string | null
+  image?: string | null
+  username?: string | null
+}
+
+type SocialAccount = { id: string; email: string; username: string | null; linked_at: string; last_login_at: string }
+type SocialRow = CatalogUser & {
+  social_accounts_json: Record<string, SocialAccount> | null
+  social_login_provider: string | null
+}
+const SOCIAL_COLUMNS = `${PUBLIC_COLUMNS},social_accounts_json,social_login_provider`
+const SAFE_PROVIDER = /^[a-z0-9_-]{1,32}$/
+
+// Returning user: match the provider's id first, then the email
+async function findSocialRow(provider: string, accountId: string, email: string): Promise<SocialRow | null> {
+  const byId = await api<SocialRow[]>(
+    `/user_catalog?select=${SOCIAL_COLUMNS}&social_accounts_json->${provider}->>id=eq.${encodeURIComponent(accountId)}&limit=1`,
+  )
+  if (byId?.[0]) return byId[0]
+  const byEmail = await api<SocialRow[]>(`/user_catalog?select=${SOCIAL_COLUMNS}&${emailFilter(email)}&limit=1`)
+  return byEmail?.[0] ?? null
+}
+
+// Finds or creates the user_catalog row for a social login and records the provider details
+export async function findOrCreateSocialUser(
+  p: SocialProfile,
+  attempt = 0,
+): Promise<{ user: CatalogUser; created: boolean; allowed: boolean }> {
+  const provider = p.provider.trim().toLowerCase()
+  if (!SAFE_PROVIDER.test(provider)) throw new UserCatalogError('Unsupported social provider', 'api_error')
+  if (!p.email || !p.emailVerified) throw new UserCatalogError('Social email missing or not verified', 'api_error')
+
+  const email = normalizeEmail(p.email)
+  const now = new Date().toISOString()
+  const accountId = String(p.providerAccountId).slice(0, 255)
+  const firstName = p.firstName?.trim() || null
+  const lastName = p.lastName?.trim() || null
+  const fullName = p.fullName?.trim() || [firstName, lastName].filter(Boolean).join(' ') || null
+  const image = p.image ? p.image.slice(0, 2000) : null
+  const username = p.username?.trim() || null
+
+  const existing = await findSocialRow(provider, accountId, email)
+
+  if (existing) {
+    const accounts: Record<string, SocialAccount> = { ...(existing.social_accounts_json ?? {}) }
+    accounts[provider] = {
+      id: accountId,
+      email,
+      username,
+      linked_at: accounts[provider]?.linked_at ?? now,
+      last_login_at: now,
+    }
+    const patch: Record<string, unknown> = {
+      social_accounts_json: accounts,
+      social_login_used: provider,
+      social_login_provider: existing.social_login_provider || provider,
+      emailverify: true,
+    }
+    if (username) patch.social_login_username = username
+    if (image) patch.avatar_url = image
+    // Fill names only where empty; never overwrite what the user set
+    if (!existing.first_name && firstName) patch.first_name = firstName
+    if (!existing.last_name && lastName) patch.last_name = lastName
+    if (!existing.full_name && fullName) patch.full_name = fullName
+
+    await api(`/user_catalog?user_id=eq.${existing.user_id}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(patch),
+    })
+
+    const status = (existing.status || '').toLowerCase()
+    const { social_accounts_json: _a, social_login_provider: _b, ...user } = existing
+    return { user, created: false, allowed: !status || ALLOWED_STATUSES.includes(status) }
+  }
+
+  // First social login: create the row (no password; the provider proves who they are)
+  const userUuid = randomUUID()
+  try {
+    const rows = await api<CatalogUser[]>(`/user_catalog?select=${PUBLIC_COLUMNS}`, {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        user_uuid: userUuid,
+        created_user_uuid: userUuid,
+        user_email: email,
+        first_name: firstName,
+        last_name: lastName,
+        full_name: fullName,
+        avatar_url: image,
+        status: 'active',
+        emailverify: true,
+        signup_social_login: provider,
+        social_login_provider: provider,
+        social_login_used: provider,
+        social_login_username: username,
+        social_accounts_json: { [provider]: { id: accountId, email, username, linked_at: now, last_login_at: now } },
+      }),
+    })
+    const user = rows?.[0]
+    if (!user) throw new UserCatalogError('User was not returned after create', 'api_error')
+    return { user, created: true, allowed: true }
+  } catch (err) {
+    // Another request created this email a moment ago: use that row instead
+    if (err instanceof UserCatalogError && err.code === 'duplicate_email' && attempt === 0) {
+      return findOrCreateSocialUser(p, 1)
+    }
+    throw err
+  }
+}   
+
 // Shared PostgREST helper for other server modules (e.g. user-log)
 export { api as amogadsApi }
