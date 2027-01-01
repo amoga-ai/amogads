@@ -2,6 +2,8 @@ import { createClient } from '../lib/supabase/client'
 import { createMessage } from '../features/chattemplate/chat/repositories/message-repository'
 import { DB_ALERTS_CONFIG, DBAlertAction } from '../lib/db-alerts/types/db-alert'
 
+const DB_ALERTS_ENABLED = process.env.NEXT_PUBLIC_DB_ALERTS_ENABLED === 'true'
+
 // Helper to format date like "15 Jul 2026 10:45 AM"
 function formatAlertTime(date: Date): string {
   const day = date.getDate()
@@ -21,6 +23,7 @@ function formatAlertTime(date: Date): string {
  * Creates it if it doesn't already exist.
  */
 export async function getOrCreateAlertConversation(): Promise<string | null> {
+  if (!DB_ALERTS_ENABLED) return null
   const supabase = createClient()
   try {
     // 1. Look for existing group conversation named "DB Alerts"
@@ -88,6 +91,7 @@ const subscribedUsers = new Set<string>()
  * the admin emails configuration list.
  */
 export async function autoSubscribeAdmin(userId: string, email: string): Promise<void> {
+  if (!DB_ALERTS_ENABLED) return
   if (subscribedUsers.has(userId)) return
   subscribedUsers.add(userId)
 
@@ -157,6 +161,7 @@ export async function triggerContactAlert(
   ownerId: string,
   contactUserId: string
 ): Promise<void> {
+  if (!DB_ALERTS_ENABLED) return
   const supabase = createClient()
   try {
     const convoId = await getOrCreateAlertConversation()
@@ -212,6 +217,7 @@ export async function triggerGroupAlert(
   actorId: string,
   groupName: string
 ): Promise<void> {
+  if (!DB_ALERTS_ENABLED) return
   const supabase = createClient()
   try {
     const convoId = await getOrCreateAlertConversation()
