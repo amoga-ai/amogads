@@ -4,6 +4,7 @@ import { Contact } from './contacts.types'
 import { mapToContact } from './contacts.mapper'
 import { triggerContactAlert } from '@/services/db-alert.service'
 import { stringToUuid } from '@/lib/uuid'
+import { PROFILE_PUBLIC_COLUMNS } from '../../chat/api/profiles.api'
 
 /**
  * Fetch all contacts for a specific owner/user.
@@ -12,22 +13,7 @@ export async function getContacts(userId: string): Promise<Contact[]> {
   try {
     const validUserId = stringToUuid(userId)
     const query = createQuery()
-      .select(`
-        id,
-        owner_id,
-        contact_user_id,
-        nickname,
-        email,
-        created_at,
-        contact_user:profiles!contacts_contact_user_id_fkey (
-          id,
-          name,
-          email,
-          avatar,
-          company,
-          mobile
-        )
-      `)
+      .select(`id,owner_id,contact_user_id,nickname,email,created_at,contact_user:profiles!contacts_contact_user_id_fkey(${PROFILE_PUBLIC_COLUMNS})`)
       .eq('owner_id', validUserId)
       .order('created_at', { ascending: false })
 
@@ -58,7 +44,7 @@ export async function createContact(
 
     // 1. Search for existing profile by email
     const profileQuery = createQuery()
-      .select('id, name, email, avatar, company, mobile')
+      .select(PROFILE_PUBLIC_COLUMNS)
       .eq('email', emailLower)
       .limit(1)
 
@@ -95,46 +81,12 @@ export async function createContact(
       }
     }
 
-    let contactUserId: string
-
-    if (profile) {
-      // User is registered - use existing profile ID
-      contactUserId = profile.id
-    } else {
-      // User is NOT registered - create a new profile for them
-      const displayName = nickname || emailLower.split('@')[0]
-      
-      const newUserId = crypto.randomUUID ? crypto.randomUUID() : 
-        'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-          const r = Math.random() * 16 | 0;
-          const v = c === 'x' ? r : (r & 0x3 | 0x8);
-          return v.toString(16);
-        })
-
-      // Insert new profile for unregistered user
-      const newProfileData = {
-        id: newUserId,
-        email: emailLower,
-        name: displayName,
-        avatar: null,
-        company: null,
-        mobile: null,
-        status: 'offline',
-        online: false,
-        offline: true,
-        last_seen: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      }
-
-      const insertedProfiles = await apiClient.post<any[]>('/rest/v1/profiles', newProfileData)
-      const newProfile = insertedProfiles[0] || null
-
-      if (!newProfile) {
-        return { success: false, error: 'Failed to create contact profile.' }
-      }
-
-      contactUserId = newProfile.id
+    if (!profile) {
+      // Not registered yet: profiles are created on the server (login / future invite flow), not from the browser
+      return { success: false, error: 'This person has not joined yet. Ask them to sign up first.' }
     }
+    // Registered user: link the contact to their existing profile
+    const contactUserId: string = profile.id
 
     // 4. Create the contact entry with user_uuid
     const contactData = {

@@ -1,10 +1,36 @@
+// Chat profile helpers: read-only lookups with safe columns; profile creation happens on the server at login
 import { apiClient } from '../../shared/api/apiClient'
 import { createQuery } from '../../shared/api/queryBuilder'
 import { Profile } from '../types/chat.types'
 import { autoSubscribeAdmin } from '@/services/db-alert.service'
 
 /**
- * Ensures a profile exists for a user and triggers alerts if they are an admin.
+ * Profile columns the browser may read (must match the GRANT SELECT list in Supabase).
+ * Private fields (password, user_otp, mobile, fcm_token) are never selected from the browser.
+ */
+export const PROFILE_PUBLIC_COLUMNS = 'id,name,email,avatar,company,designation,status,online,last_seen'
+
+type ProfileRow = { id: string; name?: string | null; email?: string | null; avatar?: string | null }
+
+function toProfile(row: ProfileRow, fallback?: { name?: string; email?: string; picture?: string }): Profile {
+  const email = row.email || fallback?.email || ''
+  return {
+    id: row.id,
+    name: row.name || fallback?.name || (email ? email.split('@')[0] : 'User'),
+    email,
+    avatar_url: row.avatar || fallback?.picture || undefined,
+  }
+}
+
+async function getProfileById(id: string): Promise<ProfileRow | null> {
+  const query = createQuery().select(PROFILE_PUBLIC_COLUMNS).eq('id', id).limit(1)
+  const rows = await apiClient.get<ProfileRow[]>(`/rest/v1/profiles${query.toString()}`)
+  return rows[0] || null
+}
+
+/**
+ * Returns the logged-in user's profile. The server creates/links it at login,
+ * so the browser only reads it (no id rewrites, no inserts).
  */
 export async function ensureProfileExists(user: {
   accountNo: string
@@ -13,134 +39,17 @@ export async function ensureProfileExists(user: {
   picture?: string
   mobile?: string
 }): Promise<Profile | null> {
-  const profile = await ensureProfileExistsInternal(user)
-  if (profile) {
+  try {
+    const row = user.accountNo ? await getProfileById(user.accountNo) : null
+    if (!row) {
+      console.warn('[profiles.api] Profile not found for the session user; it is created at login on the server.')
+      return null
+    }
+    const profile = toProfile(row, user)
     autoSubscribeAdmin(profile.id, profile.email).catch((err) =>
       console.error('[DB Alerts] Error checking admin auto-subscribe:', err)
     )
-  }
-  return profile
-}
-
-async function ensureProfileExistsInternal(user: {
-  accountNo: string
-  email: string
-  name?: string
-  picture?: string
-  mobile?: string
-}): Promise<Profile | null> {
-  try {
-    // 1. First, check if the profile exists by ID
-    const checkIdQuery = createQuery().select('*').eq('id', user.accountNo).limit(1)
-    const profilesById = await apiClient.get<any[]>(`/rest/v1/profiles${checkIdQuery.toString()}`)
-    const byId = profilesById[0] || null
-
-    if (byId) {
-      // Update mobile if missing
-      if (user.mobile && !byId.mobile) {
-        updateProfile(byId.id, { mobile: user.mobile }).catch(() => {})
-      }
-      return {
-        id: byId.id,
-        name: byId.name || user.name || (user.email ? user.email.split('@')[0] : user.mobile || 'User'),
-        email: byId.email || user.email,
-        avatar_url: byId.avatar || user.picture || undefined,
-      }
-    }
-
-    // 2. If email is provided, check if a profile with this email already exists case-insensitively
-    if (user.email) {
-      const checkEmailQuery = createQuery().select('*').ilike('email', user.email.trim()).limit(1)
-      const profilesByEmail = await apiClient.get<any[]>(`/rest/v1/profiles${checkEmailQuery.toString()}`)
-      const byEmail = profilesByEmail[0] || null
-
-      if (byEmail) {
-        console.log(`[profiles.api] Profile with email ${user.email} already exists with ID: ${byEmail.id}. Attempting to update ID.`)
-        
-        const updateQuery = createQuery().eq('id', byEmail.id).limit(1)
-        try {
-          const updated = await apiClient.patch<any[]>(`/rest/v1/profiles${updateQuery.toString()}`, {
-            id: user.accountNo,
-            ...(user.mobile ? { mobile: user.mobile } : {})
-          })
-          const updatedProfile = updated[0] || null
-
-          if (updatedProfile) {
-            return {
-              id: updatedProfile.id,
-              name: updatedProfile.name || user.name || user.email.split('@')[0],
-              email: updatedProfile.email,
-              avatar_url: updatedProfile.avatar || user.picture || undefined,
-            }
-          }
-        } catch (err) {
-          // If update failed (e.g. FK constraint block), return the existing profile
-          console.warn('[profiles.api] FK constraint prevent ID update, returning existing profile.')
-        }
-
-        return {
-          id: byEmail.id,
-          name: byEmail.name || user.name || user.email.split('@')[0],
-          email: byEmail.email,
-          avatar_url: byEmail.avatar || user.picture || undefined,
-        }
-      }
-    }
-
-    // 3. Insert new profile
-    const name = user.name || (user.email ? user.email.split('@')[0] : user.mobile || 'User')
-    const avatar = user.picture || null
-
-    try {
-      let inserted: any[] = []
-      try {
-        inserted = await apiClient.post<any[]>('/rest/v1/profiles', {
-          id: user.accountNo,
-          auth_user_id: user.accountNo,
-          name,
-          avatar,
-          email: user.email,
-          mobile: user.mobile || null,
-        })
-      } catch (err) {
-        inserted = await apiClient.post<any[]>('/rest/v1/profiles', {
-          id: user.accountNo,
-          name,
-          avatar,
-          email: user.email,
-          mobile: user.mobile || null,
-        })
-      }
-      const newProfile = inserted[0] || null
-
-      if (!newProfile) {
-        throw new Error('Failed to create new profile record.')
-      }
-
-      return {
-        id: newProfile.id,
-        name: newProfile.name,
-        email: newProfile.email,
-        avatar_url: newProfile.avatar || undefined,
-      }
-    } catch (insertError: any) {
-      if (insertError.code === '23505' && user.email) {
-        // Fallback select by email in case of race condition
-        const fallbackQuery = createQuery().select('*').ilike('email', user.email.trim()).limit(1)
-        const fallbacks = await apiClient.get<any[]>(`/rest/v1/profiles${fallbackQuery.toString()}`)
-        const fallback = fallbacks[0] || null
-        
-        if (fallback) {
-          return {
-            id: fallback.id,
-            name: fallback.name || name,
-            email: fallback.email,
-            avatar_url: fallback.avatar || undefined,
-          }
-        }
-      }
-      throw insertError
-    }
+    return profile
   } catch (err) {
     console.error('[profiles.api] Failed in ensureProfileExists:', err)
     return null
@@ -148,21 +57,13 @@ async function ensureProfileExistsInternal(user: {
 }
 
 /**
- * Fetch profile by email.
+ * Fetch profile by email (case-insensitive).
  */
 export async function getProfileByEmail(email: string): Promise<Profile | null> {
   try {
-    const query = createQuery().select('*').eq('email', email).limit(1)
-    const profiles = await apiClient.get<any[]>(`/rest/v1/profiles${query.toString()}`)
-    const data = profiles[0] || null
-    if (!data) return null
-
-    return {
-      id: data.id,
-      name: data.name,
-      email: data.email,
-      avatar_url: data.avatar || undefined,
-    }
+    const query = createQuery().select(PROFILE_PUBLIC_COLUMNS).ilike('email', email.trim()).limit(1)
+    const rows = await apiClient.get<ProfileRow[]>(`/rest/v1/profiles${query.toString()}`)
+    return rows[0] ? toProfile(rows[0]) : null
   } catch (err) {
     console.error('[profiles.api] Failed to get profile by email:', err)
     return null
@@ -170,20 +71,13 @@ export async function getProfileByEmail(email: string): Promise<Profile | null> 
 }
 
 /**
- * Fetch all profiles.
+ * Fetch all profiles (safe columns only).
  */
 export async function getAllProfiles(): Promise<Profile[]> {
   try {
-    const query = createQuery().select('*').order('name', { ascending: true })
-    const data = await apiClient.get<any[]>(`/rest/v1/profiles${query.toString()}`)
-    if (!data) return []
-
-    return data.map((d: any) => ({
-      id: d.id,
-      name: d.name,
-      email: d.email,
-      avatar_url: d.avatar || undefined,
-    }))
+    const query = createQuery().select(PROFILE_PUBLIC_COLUMNS).order('name', { ascending: true })
+    const rows = await apiClient.get<ProfileRow[]>(`/rest/v1/profiles${query.toString()}`)
+    return (rows || []).map((r) => toProfile(r))
   } catch (err) {
     console.error('[profiles.api] Failed to get all profiles:', err)
     return []
@@ -191,36 +85,16 @@ export async function getAllProfiles(): Promise<Profile[]> {
 }
 
 /**
- * Get or create a placeholder profile for a contact.
+ * Returns the profile for a contact email if that person is registered.
+ * Unregistered people get no placeholder from the browser (an invite flow on the server will handle them).
  */
-export async function getOrCreateProfileForContact(email: string, name: string): Promise<Profile | null> {
-  const existing = await getProfileByEmail(email)
-  if (existing) return existing
-
-  const placeholderId = crypto.randomUUID()
-  try {
-    const data = await apiClient.post<any[]>('/rest/v1/profiles', {
-      id: placeholderId,
-      name,
-      email,
-    })
-    const inserted = data[0] || null
-    if (inserted) {
-      return {
-        id: inserted.id,
-        name: inserted.name,
-        email: inserted.email,
-        avatar_url: inserted.avatar || undefined,
-      }
-    }
-  } catch (err) {
-    console.error('[profiles.api] Failed to create placeholder profile:', err)
-  }
-  return null
+export async function getOrCreateProfileForContact(email: string, _name: string): Promise<Profile | null> {
+  return getProfileByEmail(email)
 }
 
 /**
- * Update a profile's details or presence status.
+ * Update the logged-in user's own profile (RLS allows only their own row).
+ * Asks for no row back, since the full row includes private columns.
  */
 export async function updateProfile(
   id: string,
@@ -239,11 +113,12 @@ export async function updateProfile(
 ): Promise<boolean> {
   try {
     const query = createQuery().eq('id', id)
-    await apiClient.patch(`/rest/v1/profiles${query.toString()}`, updates)
+    await apiClient.patch(`/rest/v1/profiles${query.toString()}`, updates, {
+      headers: { Prefer: 'return=minimal' },
+    })
     return true
   } catch (err) {
     console.error('[profiles.api] Failed to update profile:', err)
     return false
   }
 }
-
