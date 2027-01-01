@@ -8,6 +8,7 @@ import { stringToUuid } from '@/lib/uuid'
 import {
   CatalogFields, compactFields, displayName, findUserByEmail, getCatalogFields, UserCatalogError, verifyLogin,
 } from '@/lib/user-catalog'
+import { logUserEvent } from '@/lib/user-log'
 
 // Kept so server files that import stringToUuid from '@/lib/auth' still work
 export { stringToUuid }
@@ -69,7 +70,10 @@ export const authOptions: NextAuthOptions = {
 
         try {
           const user = await verifyLogin(parsed.data.email, parsed.data.password)
-          if (!user) return null // wrong email/password or blocked status (same message for all)
+          if (!user) {
+            await logUserEvent('Login_failed', { email: parsed.data.email })
+            return null // wrong email/password or blocked status (same message for all)
+          }
           const catalog = (await sessionFieldsFor(user.user_id)) ?? { user_id: user.user_id, user_uuid: user.user_uuid, user_email: user.user_email }
           return {
             id: user.user_uuid || String(user.user_id),
@@ -191,6 +195,35 @@ export const authOptions: NextAuthOptions = {
         u.roles = token.roles ?? null
       }
       return session
+    },
+  },
+  // Login and logout history in user_log (email and Google logins)
+  events: {
+    async signIn({ user }) {
+      const fromLogin = (user as UserWithCatalog).catalog
+      let userId = Number(fromLogin?.user_id) || null
+      if (!userId && user.email) {
+        try {
+          userId = (await findUserByEmail(user.email))?.user_id ?? null
+        } catch {
+          userId = null
+        }
+      }
+      await logUserEvent('login_success', { userId, email: user.email })
+    },
+    async signOut({ token }) {
+      const catalog = (token?.catalog ?? null) as CatalogFields | null
+      const email = (token?.email as string) ?? null
+      let userId = Number(catalog?.user_id) || null
+      // Older sessions may not carry the catalog fields: find the user by email instead
+      if (!userId && email) {
+        try {
+          userId = (await findUserByEmail(email))?.user_id ?? null
+        } catch {
+          userId = null
+        }
+      }
+      await logUserEvent('logout_success', { userId, email })
     },
   },
   pages: {

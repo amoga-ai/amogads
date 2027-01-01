@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createUser, UserCatalogError } from '@/lib/user-catalog'
+import { logUserEvent } from '@/lib/user-log'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -44,7 +45,8 @@ export async function POST(req: Request) {
 
     try {
         const { email, password, firstName, lastName } = parsed.data
-        await createUser({ email, password, firstName, lastName })
+        const user = await createUser({ email, password, firstName, lastName })
+        await logUserEvent('Register_success', { userId: user.user_id })
         return NextResponse.json({ ok: true }, { status: 201 })
     } catch (err) {
         if (err instanceof UserCatalogError && err.code === 'duplicate_email') {

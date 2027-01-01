@@ -230,3 +230,6 @@ export async function verifyLogin(email: string, password: string): Promise<Cata
     const { password: _omit, ...user } = row
     return user
 }
+
+// Shared PostgREST helper for other server modules (e.g. user-log)
+export { api as amogadsApi }
