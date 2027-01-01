@@ -5,6 +5,7 @@ import {
     GetObjectCommand,
     HeadObjectCommand,
     DeleteObjectCommand,
+    ListObjectsV2Command,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
@@ -119,6 +120,32 @@ export async function deleteFile(key: string) {
     } catch (err) {
         if (isNotFound(err)) return
         fail('delete', key, err)
+    }
+}
+
+// Lists files under a folder prefix (pages through MinIO, stops at `max` items)
+export async function listFiles(prefix: string, max = 1000) {
+    checkKey(prefix)
+    const items: { key: string; size: number; updatedAt: string | null }[] = []
+    let token: string | undefined
+    try {
+        do {
+            const res = await s3().send(
+                new ListObjectsV2Command({
+                    Bucket: bucket(),
+                    Prefix: prefix,
+                    ContinuationToken: token,
+                    MaxKeys: Math.min(1000, max - items.length),
+                }),
+            )
+            for (const o of res.Contents ?? []) {
+                if (o.Key) items.push({ key: o.Key, size: o.Size ?? 0, updatedAt: o.LastModified?.toISOString() ?? null })
+            }
+            token = res.IsTruncated ? res.NextContinuationToken : undefined
+        } while (token && items.length < max)
+        return items
+    } catch (err) {
+        fail('list', prefix, err)
     }
 }
 
