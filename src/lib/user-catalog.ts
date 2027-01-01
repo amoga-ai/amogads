@@ -1,4 +1,4 @@
-// Server-only access to user_catalog through the amogadsdevdb PostgREST API, plus password hashing and checking
+// Server-only access to user_catalog through the amogadsdevdb PostgREST API: login, signup, session fields
 import 'server-only'
 import bcrypt from 'bcryptjs'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
@@ -13,9 +13,32 @@ const LEGACY_PASSWORD_LOGIN = process.env.AUTH_LEGACY_PASSWORD_LOGIN === 'true'
 // Users whose status is set to something not in this list cannot log in (empty status is allowed)
 const ALLOWED_STATUSES = (process.env.AUTH_ALLOWED_STATUSES || 'active')
     .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+// How long on-demand field reads are cached per server instance
+const FIELD_CACHE_MS = Number(process.env.AUTH_FIELD_CACHE_MS) || 60_000
 
-// Columns safe to return to the app (never the password); user_uuid + user_email are the data scope filters
+// Columns used by login and signup (never the password)
 const PUBLIC_COLUMNS = 'user_id,user_uuid,created_user_uuid,user_email,full_name,first_name,last_name,roles,status,user_status'
+
+// Fields loaded into the login session; override with AUTH_SESSION_FIELDS (comma list of user_catalog columns)
+const DEFAULT_SESSION_FIELDS = [
+    'user_id', 'user_uuid', 'user_email', 'user_mobile', 'full_name', 'first_name', 'last_name',
+    'business_id', 'business_uuid', 'business_number', 'business_name',
+    'created_user_id', 'created_user_uuid', 'created_business_uuid', 'roles', 'status',
+]
+
+// Column names must look like real columns, and secrets can never be read, whatever is asked
+const SAFE_COLUMN = /^[a-z_][a-z0-9_]{0,62}$/
+const BLOCKED_COLUMN = /(password|secret|token|api_?key)/i
+
+export function cleanFieldList(fields: string[]): string[] {
+    return [...new Set(fields.map((f) => f.trim().toLowerCase()).filter((f) => SAFE_COLUMN.test(f) && !BLOCKED_COLUMN.test(f)))]
+}
+
+export const SESSION_FIELDS = cleanFieldList(
+    (process.env.AUTH_SESSION_FIELDS || DEFAULT_SESSION_FIELDS.join(',')).split(','),
+)
+
+export type CatalogFields = Record<string, unknown>
 
 export type CatalogUser = {
     user_id: number
@@ -82,9 +105,11 @@ export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 const emailFilter = (email: string) =>
     `user_email=ilike.${encodeURIComponent(normalizeEmail(email).replace(/[\\_%]/g, '\\$&'))}`
 
-export function displayName(user: CatalogUser): string {
-    const joined = [user.first_name, user.last_name].filter(Boolean).join(' ').trim()
-    return user.full_name?.trim() || joined || user.user_email.split('@')[0]
+export function displayName(user: { full_name?: unknown; first_name?: unknown; last_name?: unknown; user_email?: unknown }): string {
+    const full = typeof user.full_name === 'string' ? user.full_name.trim() : ''
+    const joined = [user.first_name, user.last_name].filter((v) => typeof v === 'string' && v).join(' ').trim()
+    const email = typeof user.user_email === 'string' ? user.user_email : ''
+    return full || joined || email.split('@')[0] || 'User'
 }
 
 export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_ROUNDS)
@@ -104,6 +129,34 @@ const getDummyHash = () => (dummyHash ??= bcrypt.hash('not-a-real-password', BCR
 export async function findUserByEmail(email: string): Promise<CatalogUser | null> {
     const rows = await api<CatalogUser[]>(`/user_catalog?select=${PUBLIC_COLUMNS}&${emailFilter(email)}&limit=1`)
     return rows?.[0] ?? null
+}
+
+// Reads any user_catalog fields for one user (by user_id), with a short cache; secrets are never returned
+const fieldCache = new Map<string, { at: number; value: CatalogFields }>()
+
+export async function getCatalogFields(userId: number, fields: string[] = SESSION_FIELDS): Promise<CatalogFields | null> {
+    if (!Number.isSafeInteger(userId) || userId <= 0) return null
+    const cols = cleanFieldList(fields)
+    if (!cols.length) return {}
+
+    const key = `${userId}:${cols.join(',')}`
+    const hit = fieldCache.get(key)
+    if (hit && Date.now() - hit.at < FIELD_CACHE_MS) return hit.value
+
+    // An unknown column name makes PostgREST answer 400, surfaced as UserCatalogError
+    const rows = await api<CatalogFields[]>(`/user_catalog?select=${cols.join(',')}&user_id=eq.${userId}&limit=1`)
+    const value = rows?.[0] ?? null
+    if (value) {
+        fieldCache.set(key, { at: Date.now(), value })
+        if (fieldCache.size > 1000) fieldCache.delete(fieldCache.keys().next().value as string)
+    }
+    return value
+}
+
+// Drops empty values so the session cookie stays small
+export function compactFields(fields: CatalogFields | null): CatalogFields | null {
+    if (!fields) return null
+    return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== ''))
 }
 
 export async function createUser(input: NewCatalogUser): Promise<CatalogUser> {
