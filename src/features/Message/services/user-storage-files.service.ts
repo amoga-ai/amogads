@@ -1,4 +1,4 @@
-import { createClient, getStorageSupabaseClient, getStorageSupabaseUrl } from '@/lib/supabase/client'
+// Files service: lists and uploads the signed-in user's files through /api/files (MinIO); the server decides whose files
 import {
   normalizeContactEmail,
   getChatFileCategory,
@@ -6,7 +6,8 @@ import {
 } from '@/features/chattemplate/chat/services/chat-storage.service'
 
 export interface StorageFileItem {
-  id: string // Real Supabase Storage object UUID or Database Voucher UUID
+  id: string // MinIO key (or voucher id)
+  key?: string // MinIO key, used for delete
   fileName: string
   fileUrl: string
   fileSize?: number
@@ -23,119 +24,100 @@ export interface StorageFileItem {
 export interface UserFolder {
   id: string
   name: string
-  path: string // e.g. 'Chat', 'Chat/john@company.com', 'Chat/john@company.com/Images'
+  path: string
   section: string
   category?: ChatFileCategory
   fileCount: number
   parentId?: string | null
-  level: number // 0 for root Chat, 1 for user email, 2 for category subfolders
+  level: number // 0 root, 1 user, 2 category
 }
 
 export const DEFAULT_USER_FOLDERS: UserFolder[] = [
   { id: 'Chat', name: 'Chat', path: 'Chat', section: 'Chat', fileCount: 0, level: 0 },
-  { id: 'user-email', name: 'my-space@storage.com', path: 'Chat/user', section: 'Chat', parentId: 'Chat', fileCount: 0, level: 1 },
+  { id: 'user-email', name: 'My files', path: 'Chat/user', section: 'Chat', parentId: 'Chat', fileCount: 0, level: 1 },
 ]
 
+export type FileArea = 'files' | 'chat' | 'email'
+
+type ListedFile = { key: string; name: string; size: number; updatedAt: string | null; url: string }
+
+const categoryOf = (name: string): ChatFileCategory => getChatFileCategory({ name }) || 'Other'
+
+// Builds a list item the same way for uploads and listings
+export function toStorageItem(f: { key: string; name: string; url: string; size?: number; updatedAt?: string | null }, displayEmail: string): StorageFileItem {
+  const category = categoryOf(f.name)
+  return {
+    id: f.key,
+    key: f.key,
+    fileName: f.name,
+    fileUrl: f.url,
+    fileSize: f.size,
+    updatedAt: f.updatedAt ?? new Date().toISOString(),
+    category,
+    section: 'Chat',
+    folderPath: `Chat/${displayEmail}/${category}`,
+    version: 'v1.0',
+  }
+}
+
+// Uploads one file to the signed-in user's MinIO folder via a short-lived server link
+export async function uploadUserFile(
+  file: Blob & { name?: string },
+  opts: { area?: FileArea; folder?: string; fileName?: string } = {}
+): Promise<{ key: string; url: string }> {
+  const fileName = opts.fileName || file.name || 'file'
+  const res = await fetch('/api/files', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      area: opts.area ?? 'files',
+      folder: opts.folder ?? '',
+      fileName,
+      contentType: file.type || 'application/octet-stream',
+      size: file.size,
+    }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error || `Upload not allowed (${res.status})`)
+
+  const put = await fetch(body.uploadUrl, { method: 'PUT', headers: { 'Content-Type': body.contentType }, body: file })
+  if (!put.ok) throw new Error(`Upload failed (${put.status})`)
+  return { key: body.key, url: body.viewUrl }
+}
+
+// Deletes one of the signed-in user's files
+export async function deleteUserFile(key: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/files?key=${encodeURIComponent(key)}`, { method: 'DELETE' })
+    return res.ok
+  } catch (err) {
+    console.error('[files] delete failed:', err)
+    return false
+  }
+}
+
 /**
- * Fetches all storage files and folders for the current user's email space in Supabase Storage (`chat-files` bucket).
- * Builds a clean File Explorer tree: Chat -> {userEmail} -> {categorySubfolder}
+ * Lists the signed-in user's files and builds the explorer tree: Chat -> {user} -> {category}.
+ * userEmail is only used as the folder label; the server decides whose files are returned.
  */
 export async function getUserStorageFilesAndFolders(userEmail?: string | null): Promise<{
   files: StorageFileItem[]
   folders: UserFolder[]
 }> {
-  const supabase = getStorageSupabaseClient()
-  let normalizedEmail = normalizeContactEmail(userEmail)
-  if (!normalizedEmail && typeof window !== 'undefined') {
-    try {
-      const storeStr = localStorage.getItem('email-settings-workspace')
-      if (storeStr) {
-        const parsed = JSON.parse(storeStr)
-        const accEmail = parsed?.state?.config?.accounts?.[0]?.email
-        const stgEmail = parsed?.state?.config?.storageAccounts?.[0]?.name
-        normalizedEmail = normalizeContactEmail(accEmail) || normalizeContactEmail(stgEmail)
-      }
-    } catch (e) {
-      // ignore
-    }
-  }
-  if (!normalizedEmail) normalizedEmail = 'amanmicropay@gmail.com'
-  const displayEmail = normalizedEmail.toLowerCase()
-
+  const displayEmail = normalizeContactEmail(userEmail)?.toLowerCase() || 'My files'
   const filesMap = new Map<string, StorageFileItem>()
 
-  // Helper to construct public Supabase Storage URL
-  const getPublicStorageUrl = (path: string): string => {
-    const supabaseUrl = getStorageSupabaseUrl()
-    return `${supabaseUrl}/storage/v1/object/public/chat-files/${path}`
-  }
-
-  // 1. Fetch real files from Supabase Storage `chat-files` bucket under {userEmail}/Chat
-  if (normalizedEmail) {
-    try {
-      const sections = ['Chat', 'Files', 'Email', 'AI Chat', 'Order']
-
-      for (const sec of sections) {
-        const { data: secItems } = await supabase.storage
-          .from('chat-files')
-          .list(`${normalizedEmail}/${sec}`, { limit: 100 })
-
-        if (secItems && secItems.length > 0) {
-          for (const item of secItems) {
-            if (!item.id && item.name) {
-              const subCategory = item.name as ChatFileCategory
-              const { data: catFiles } = await supabase.storage
-                .from('chat-files')
-                .list(`${normalizedEmail}/${sec}/${item.name}`, { limit: 100 })
-
-              if (catFiles && catFiles.length > 0) {
-                for (const f of catFiles) {
-                  if (f.name && f.name !== '.keep') {
-                    const fullPath = `${normalizedEmail}/${sec}/${item.name}/${f.name}`
-                    const publicUrl = getPublicStorageUrl(fullPath)
-                    const category = getChatFileCategory({ name: f.name })
-                    const realUuid = f.id || `stg-${fullPath}`
-                    const version = f.metadata?.version ? `v${f.metadata.version}` : 'v1.0'
-
-                    filesMap.set(fullPath, {
-                      id: realUuid,
-                      fileName: f.name,
-                      fileUrl: publicUrl,
-                      fileSize: f.metadata?.size,
-                      updatedAt: f.updated_at || f.created_at,
-                      category: category || subCategory,
-                      section: 'Chat',
-                      folderPath: `Chat/${displayEmail}/${item.name}`,
-                      version,
-                    })
-                  }
-                }
-              }
-            } else if (item.name && item.name !== '.keep') {
-              const fullPath = `${normalizedEmail}/${sec}/${item.name}`
-              const publicUrl = getPublicStorageUrl(fullPath)
-              const category = getChatFileCategory({ name: item.name })
-              const realUuid = item.id || `stg-${fullPath}`
-              const version = item.metadata?.version ? `v${item.metadata.version}` : 'v1.0'
-
-              filesMap.set(fullPath, {
-                id: realUuid,
-                fileName: item.name,
-                fileUrl: publicUrl,
-                fileSize: item.metadata?.size,
-                updatedAt: item.updated_at || item.created_at,
-                category,
-                section: 'Chat',
-                folderPath: `Chat/${displayEmail}/${category}`,
-                version,
-              })
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('[getUserStorageFilesAndFolders] Storage bucket list warning:', err)
+  // 1. Files from MinIO (all the user's areas: files, chat, email)
+  try {
+    const res = await fetch('/api/files?list=1', { cache: 'no-store' })
+    if (res.ok) {
+      const { files } = (await res.json()) as { files: ListedFile[] }
+      for (const f of files) filesMap.set(f.key, toStorageItem(f, displayEmail))
+    } else {
+      console.warn('[getUserStorageFilesAndFolders] list failed:', res.status)
     }
+  } catch (err) {
+    console.warn('[getUserStorageFilesAndFolders] list error:', err)
   }
 
   // 2. Merge with Database Vouchers API (/api/vouchers) for complete file coverage

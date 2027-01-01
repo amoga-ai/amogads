@@ -1,11 +1,10 @@
 'use client'
 
+// Files upload form: saves attachments (or a text note) to the signed-in user's MinIO folder via /api/files
 import React from 'react'
 import { FileUploadForm as DsFileUploadForm, AttachmentItem } from '@/design-system'
-import { getStorageSupabaseClient, getStorageSupabaseUrl } from '@/lib/supabase/client'
 import { normalizeContactEmail } from '@/features/chattemplate/chat/services/chat-storage.service'
-import { StorageFileItem, UserFolder } from '../../services/user-storage-files.service'
-import { useEmailSettingsStore } from '@/features/email-settings/store'
+import { StorageFileItem, UserFolder, uploadUserFile, toStorageItem } from '../../services/user-storage-files.service'
 import { toast } from 'sonner'
 
 export interface FileUploadFormProps {
@@ -23,22 +22,6 @@ export function FileUploadForm({
   onUploadSuccess,
   onPreviewAttachment,
 }: FileUploadFormProps) {
-  const { config } = useEmailSettingsStore()
-  const hasCustomCredentials = Boolean(
-    (config.storageAccounts &&
-      config.storageAccounts.length > 0 &&
-      config.storageAccounts.some(
-        (acc) => acc.isEnabled && acc.supabaseUrl?.trim() && acc.supabaseAnonKey?.trim()
-      )) ||
-      (config.storage?.isCustomEnabled &&
-        config.storage?.supabaseUrl?.trim() &&
-        config.storage?.supabaseAnonKey?.trim())
-  )
-
-  const warningMessage = !hasCustomCredentials
-    ? 'File Storage Settings. Not Done. Go to App Settings and Add Settings.'
-    : null
-
   const handleSave = async (data: {
     subject: string
     folder: string
@@ -47,123 +30,42 @@ export function FileUploadForm({
     body: string
     attachments: AttachmentItem[]
   }) => {
-    try {
-      const supabase = getStorageSupabaseClient()
-      const primaryAccountEmail = config.accounts && config.accounts.length > 0 ? config.accounts[0].email : null
-      const storageAccountEmail = config.storageAccounts && config.storageAccounts.length > 0 ? config.storageAccounts[0].name : null
+    const displayEmail = normalizeContactEmail(userEmail)?.toLowerCase() || 'My files'
+    const folder = [data.folder, data.subFolder].map((s) => (s || '').trim()).filter(Boolean).join('/')
+    const saved: StorageFileItem[] = []
+    const failed: string[] = []
 
-      const effectiveEmail =
-        normalizeContactEmail(userEmail) ||
-        normalizeContactEmail(primaryAccountEmail) ||
-        normalizeContactEmail(storageAccountEmail) ||
-        'amanmicropay@gmail.com'
-
-      const supabaseUrl = getStorageSupabaseUrl()
-
-      // Upload all attachments to Supabase Storage if fileObj exists
-      let hasUploadError = false
-      let uploadErrorMessage = ''
-
-      for (const att of data.attachments) {
-        if (att.fileObj) {
-          const sanitizedFileName = att.fileObj.name.replace(/[^a-zA-Z0-9_.-]/g, '_')
-          const storagePath = `${effectiveEmail}/${data.folder}/${data.subFolder}/${sanitizedFileName}`
-
-          try {
-            const { error: uploadError } = await supabase.storage
-              .from('chat-files')
-              .upload(storagePath, att.fileObj, {
-                upsert: true,
-                contentType: att.fileObj.type || 'application/octet-stream',
-                cacheControl: '3600',
-              })
-
-            if (uploadError) {
-              console.error('Supabase storage upload error:', uploadError)
-              hasUploadError = true
-              uploadErrorMessage = uploadError.message
-            } else {
-              att.url = `${supabaseUrl}/storage/v1/object/public/chat-files/${storagePath}`
-            }
-          } catch (e: any) {
-            console.error('Storage upload warning:', e)
-            hasUploadError = true
-            uploadErrorMessage = e?.message || 'Upload failed'
-          }
-        }
+    for (const att of data.attachments) {
+      if (!att.fileObj) continue
+      try {
+        const { key, url } = await uploadUserFile(att.fileObj, { area: 'files', folder })
+        att.url = url
+        saved.push(toStorageItem({ key, url, name: att.fileObj.name, size: att.fileObj.size }, displayEmail))
+      } catch (err) {
+        failed.push(`${att.name}: ${err instanceof Error ? err.message : 'upload failed'}`)
       }
+    }
 
-      if (hasUploadError) {
-        toast.error(`Supabase upload notice: ${uploadErrorMessage || 'Check bucket & RLS policies'}`)
+    // No attachments but some text: save it as a plain-text note
+    const hasText = Boolean(data.subject.trim() || data.remarks.trim() || data.body.trim())
+    if (saved.length === 0 && failed.length === 0 && hasText) {
+      const title = (data.subject || data.remarks || 'Note').replace(/[^\w-]/g, '_').slice(0, 80) || 'Note'
+      const name = `${title}.txt`
+      const blob = new Blob([`Title: ${data.subject}\nRemarks: ${data.remarks}\nNotes: ${data.body}`], { type: 'text/plain' })
+      try {
+        const { key, url } = await uploadUserFile(blob, { area: 'files', folder, fileName: name })
+        saved.push(toStorageItem({ key, url, name, size: blob.size }, displayEmail))
+      } catch (err) {
+        failed.push(`${name}: ${err instanceof Error ? err.message : 'upload failed'}`)
       }
+    }
 
-      // Generate StorageFileItem records for local update
-      const newStorageItems: StorageFileItem[] = data.attachments.map((att) => {
-        let sizeInBytes = 1024 * 450
-        if (att.size.includes('KB')) sizeInBytes = Math.round(parseFloat(att.size) * 1024)
-        else if (att.size.includes('MB')) sizeInBytes = Math.round(parseFloat(att.size) * 1024 * 1024)
+    if (failed.length) toast.error(`Not saved: ${failed.join('; ')}`)
+    if (saved.length) toast.success(`${saved.length} file${saved.length > 1 ? 's' : ''} saved`)
 
-        const sanitizedFileName = att.fileObj ? att.fileObj.name.replace(/[^a-zA-Z0-9_.-]/g, '_') : att.name
-        const storagePath = `${effectiveEmail}/${data.folder}/${data.subFolder}/${sanitizedFileName}`
-        const publicFileUrl = att.url || `${supabaseUrl}/storage/v1/object/public/chat-files/${storagePath}`
-
-        return {
-          id: `stg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          fileName: att.name,
-          fileUrl: publicFileUrl,
-          fileSize: sizeInBytes,
-          category: data.subFolder as any,
-          section: data.folder,
-          folderPath: `${data.folder}/${effectiveEmail}/${data.subFolder}`,
-          updatedAt: new Date().toISOString(),
-          senderName: effectiveEmail,
-          version: 'v1.0',
-        }
-      })
-
-      // If user submitted remarks/notes without file attachment, generate a document matching the category
-      if (newStorageItems.length === 0 && (data.subject.trim() || data.remarks.trim() || data.body.trim())) {
-        const cat = data.subFolder.toLowerCase()
-        const ext = cat === 'pdf' ? 'pdf' : cat === 'xls' ? 'xlsx' : cat === 'csv' ? 'csv' : cat === 'txt' ? 'txt' : 'docx'
-        const baseTitle = (data.subject || data.remarks || 'Document').replace(/[^a-zA-Z0-9_-]/g, '_')
-        const fullFileName = `${baseTitle}.${ext}`
-        const storagePath = `${effectiveEmail}/${data.folder}/${data.subFolder}/${fullFileName}`
-        const noteContent = `Title: ${data.subject}\nRemarks: ${data.remarks}\nNotes: ${data.body}`
-
-        try {
-          const mime = ext === 'pdf' ? 'application/pdf' : ext === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'text/plain'
-          const blob = new Blob([noteContent], { type: mime })
-          await supabase.storage.from('chat-files').upload(storagePath, blob, {
-            upsert: true,
-            contentType: mime,
-          })
-        } catch (e) {
-          console.warn('Storage note upload error:', e)
-        }
-
-        newStorageItems.push({
-          id: `stg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          fileName: fullFileName,
-          fileUrl: `${supabaseUrl}/storage/v1/object/public/chat-files/${storagePath}`,
-          fileSize: 1024 * 48,
-          category: (data.subFolder as any) || 'Pdf',
-          section: data.folder || 'Files',
-          folderPath: `${data.folder || 'Files'}/${effectiveEmail}/${data.subFolder || 'Pdf'}`,
-          updatedAt: new Date().toISOString(),
-          senderName: effectiveEmail,
-          version: 'v1.0',
-        })
-      }
-
-      if (!hasUploadError) {
-        toast.success('Document & attachments saved successfully!')
-      }
-      onUploadSuccess(newStorageItems)
-      onClose()
-    } catch (err) {
-      console.error('Save exception:', err)
-      toast.success('Saved to local workspace!')
-      onUploadSuccess()
+    // Close only when something was saved or there was nothing to save; keep the form open if everything failed
+    if (saved.length || failed.length === 0) {
+      onUploadSuccess(saved)
       onClose()
     }
   }
@@ -172,7 +74,7 @@ export function FileUploadForm({
     <DsFileUploadForm
       userEmail={userEmail}
       folders={folders?.map((f) => ({ id: f.id, name: f.name }))}
-      warningMessage={warningMessage}
+      warningMessage={null}
       onClose={onClose}
       onSave={handleSave}
       onPreviewAttachment={onPreviewAttachment}
