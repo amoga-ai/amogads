@@ -391,7 +391,7 @@ export async function createMessage(msg: {
       }
       
       // Trigger FCM Push notification to offline/backgrounded recipient devices
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_PUSH_ENABLED === 'true') {
         fetch('/api/notifications/push', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

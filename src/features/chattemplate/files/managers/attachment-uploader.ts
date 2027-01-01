@@ -1,139 +1,61 @@
-import {
-  getChatFileCategory,
-  generateUniqueFileName,
-  normalizeContactEmail,
-} from '@/features/chattemplate/chat/services/chat-storage.service'
-import { useAuthStore } from '@/stores/auth-store'
-import { getCookie } from '@/lib/cookies'
+// Chat attachment upload: gets a short-lived link from /api/files (area "chat") and uploads straight to MinIO with progress
+import { getChatFileCategory } from '@/features/chattemplate/chat/services/chat-storage.service'
 
 export interface UploadProgressCallback {
   (progress: number): void
 }
 
-function getFallbackUserEmail(): string | null {
-  try {
-    const storeEmail = useAuthStore.getState?.()?.auth?.user?.email
-    if (storeEmail && storeEmail.includes('@')) return storeEmail.trim().toLowerCase()
-  } catch {}
-
-  try {
-    const userCookie = getCookie('auth_user_data')
-    if (userCookie) {
-      const parsed = JSON.parse(decodeURIComponent(userCookie))
-      if (parsed?.email && parsed.email.includes('@')) return parsed.email.trim().toLowerCase()
-    }
-  } catch {}
-
-  return null
-}
-
+/**
+ * Uploads a chat attachment to the sender's MinIO chat folder and resolves with its view URL (/api/files?key=...).
+ * The server decides the owner from the login session; the email arguments are kept only for caller compatibility.
+ * Receivers can open the file because they own a chat message that links to it.
+ */
 export function uploadAttachment(
   file: File,
-  senderEmailOrOptions?: string | { senderEmail?: string; receiverEmail?: string },
-  receiverEmailParam?: string,
+  _senderEmailOrOptions?: string | { senderEmail?: string; receiverEmail?: string },
+  _receiverEmailParam?: string,
   onProgress?: UploadProgressCallback
 ): { xhr: XMLHttpRequest; promise: Promise<string> } {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase configuration is missing')
-  }
-
-  let rawSenderEmail = ''
-  let rawReceiverEmail = ''
-
-  if (typeof senderEmailOrOptions === 'object' && senderEmailOrOptions !== null) {
-    rawSenderEmail = senderEmailOrOptions.senderEmail || ''
-    rawReceiverEmail = senderEmailOrOptions.receiverEmail || ''
-  } else if (typeof senderEmailOrOptions === 'string') {
-    rawSenderEmail = senderEmailOrOptions
-    rawReceiverEmail = receiverEmailParam || ''
-  }
-
-  let senderEmail = normalizeContactEmail(rawSenderEmail)
-  let receiverEmail = normalizeContactEmail(rawReceiverEmail)
-
-  // Fallback to logged-in user email if sender email could not be resolved from argument
-  if (!senderEmail) {
-    senderEmail = normalizeContactEmail(getFallbackUserEmail())
-  }
-
-  const primaryEmail = senderEmail || receiverEmail
-
-  if (!primaryEmail) {
-    console.error('[Attachment Uploader] Failed: Neither sender nor receiver email could be resolved.', {
-      rawSenderEmail,
-      rawReceiverEmail,
-    })
-    throw new Error('No valid sender or receiver email provided for storage upload')
-  }
-
-  const category = getChatFileCategory(file)
-  const uniqueName = generateUniqueFileName(file.name)
-
-  const primaryPath = `${primaryEmail}/Chat/${category}/${uniqueName}`
-  const primaryUrl = `${supabaseUrl}/storage/v1/object/chat-files/${primaryPath}`
-
   const xhr = new XMLHttpRequest()
+  let cancelled = false
+  const abort = xhr.abort.bind(xhr)
+  xhr.abort = () => {
+    cancelled = true
+    abort()
+  }
 
-  const promise = new Promise<string>((resolve, reject) => {
-    xhr.open('POST', primaryUrl, true)
-    xhr.setRequestHeader('Authorization', `Bearer ${supabaseAnonKey}`)
-    xhr.setRequestHeader('apikey', supabaseAnonKey)
-    xhr.setRequestHeader('x-upsert', 'true')
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+  const promise = (async () => {
+    const category = getChatFileCategory(file) || 'Other'
+    const contentType = file.type || 'application/octet-stream'
 
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        const percent = Math.round((event.loaded / event.total) * 100)
-        onProgress(percent)
+    // 1. Ask our server for an upload link into the sender's chat folder
+    const res = await fetch('/api/files', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ area: 'chat', folder: category, fileName: file.name, contentType, size: file.size }),
+    })
+    const link = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(link.error || `Upload not allowed (${res.status})`)
+    if (cancelled) throw new Error('Upload aborted')
+
+    // 2. Upload the file straight to MinIO, reporting progress
+    await new Promise<void>((resolve, reject) => {
+      xhr.open('PUT', link.uploadUrl, true)
+      xhr.setRequestHeader('Content-Type', link.contentType || contentType)
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) onProgress(Math.round((event.loaded / event.total) * 100))
       }
-    }
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : reject(new Error(`Storage upload failed (${xhr.status})`))
+      xhr.onerror = () => reject(new Error('Network error during upload'))
+      xhr.onabort = () => reject(new Error('Upload aborted'))
+      xhr.send(file)
+    })
 
-    xhr.onload = async () => {
-      if (xhr.status === 200 || xhr.status === 201) {
-        const primaryPublicUrl = `${supabaseUrl}/storage/v1/object/public/chat-files/${primaryPath}`
-
-        // If a separate receiver email exists and is different from sender, upload a copy into receiver's folder
-        if (receiverEmail && senderEmail && receiverEmail !== senderEmail) {
-          const secondaryPath = `${receiverEmail}/Chat/${category}/${uniqueName}`
-          const secondaryUrl = `${supabaseUrl}/storage/v1/object/chat-files/${secondaryPath}`
-          try {
-            await fetch(secondaryUrl, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${supabaseAnonKey}`,
-                apikey: supabaseAnonKey,
-                'x-upsert': 'true',
-                'Content-Type': file.type || 'application/octet-stream',
-              },
-              body: file,
-            })
-          } catch (err) {
-            console.warn(`[Attachment Uploader] Secondary upload copy failed for ${secondaryPath}:`, err)
-          }
-        }
-
-        resolve(primaryPublicUrl)
-      } else {
-        console.error(`[Attachment Uploader] Storage upload error (${xhr.status}):`, xhr.responseText)
-        let errMessage = `Storage upload failed: ${xhr.statusText || xhr.status}`
-        try {
-          const parsed = JSON.parse(xhr.responseText)
-          if (parsed.message || parsed.error) {
-            errMessage = parsed.message || parsed.error
-          }
-        } catch {}
-        reject(new Error(errMessage))
-      }
-    }
-
-    xhr.onerror = () => reject(new Error('Network error during upload'))
-    xhr.onabort = () => reject(new Error('Upload aborted'))
-
-    xhr.send(file)
-  })
+    return link.viewUrl as string
+  })()
 
   return { xhr, promise }
 }

@@ -1,59 +1,81 @@
-    // Shared route helpers (session user, JSON errors) and the view/download handler for private MinIO files.
-    import { getServerSession } from 'next-auth'
-    import { authOptions } from '@/lib/auth'
-    import { StorageError, streamFile, userSegment, listFiles, createUploadUrl, deleteFile } from './storage'
+// Shared route helpers (session user, JSON errors) and the view/download handler for private MinIO files.
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { StorageError, streamFile, userSegment, listFiles, createUploadUrl, deleteFile } from './storage'
+import { mintSupabaseUserToken } from '@/lib/supabase-token'
+import { apiClient } from '@/features/chattemplate/shared/api/apiClient'
 
-    export async function getUserId() {
-        try {
-            const session = await getServerSession(authOptions)
-            return session?.user?.email ?? null
-        } catch (err) {
-            console.error('[auth] session lookup failed:', err)
-            return null
-        }
+export async function getUserId() {
+    try {
+        const session = await getServerSession(authOptions)
+        return session?.user?.email ?? null
+    } catch (err) {
+        console.error('[auth] session lookup failed:', err)
+        return null
     }
+}
 
-    export const jsonError = (status: number, error: string) => Response.json({ error }, { status })
+export const jsonError = (status: number, error: string) => Response.json({ error }, { status })
 
-    export function storageErrorResponse(err: unknown) {
-        if (err instanceof StorageError) {
-            return jsonError(err.status, err.status >= 500 ? 'File storage is unavailable. Please try again.' : err.message)
-        }
-        console.error('[files] unexpected error:', err)
-        return jsonError(500, 'Something went wrong. Please try again.')
+export function storageErrorResponse(err: unknown) {
+    if (err instanceof StorageError) {
+        return jsonError(err.status, err.status >= 500 ? 'File storage is unavailable. Please try again.' : err.message)
     }
+    console.error('[files] unexpected error:', err)
+    return jsonError(500, 'Something went wrong. Please try again.')
+}
 
-    // GET /api/files?key=...&name=...&download=1 — streams one of the user's own files from the private bucket
-    export async function handleFileGet(req: Request) {
-        const userId = await getUserId()
-        if (!userId) return jsonError(401, 'Please sign in')
-
-        const url = new URL(req.url)
-        const key = url.searchParams.get('key') ?? ''
-        // Paths are <flow>/<user>/...; anything else is reported as not found, so other users' files aren't revealed
-        if (key.split('/')[1] !== userSegment(userId)) return jsonError(404, 'File not found')
-
-        const name = (url.searchParams.get('name') || key.split('/').pop() || 'file').replace(/["\\\r\n]/g, '').slice(0, 200)
-        const asciiName = name.replace(/[^\x20-\x7E]/g, '_')
-        const disposition = url.searchParams.get('download') === '1' ? 'attachment' : 'inline'
-
-        try {
-            const file = await streamFile(key)
-            return new Response(file.stream, {
-                headers: {
-                    'Content-Type': file.contentType,
-                    ...(file.size ? { 'Content-Length': String(file.size) } : {}),
-                    'Content-Disposition': `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-                    'Cache-Control': 'private, no-store',
-                    'X-Content-Type-Options': 'nosniff',
-                },
-            })
-        } catch (err) {
-            return storageErrorResponse(err)
-        }
+// A chat file can also be opened by anyone who owns a chat message that links to it (checked as that user, so RLS applies)
+async function canOpenChatFile(key: string): Promise<boolean> {
+    if (key.split('/')[0] !== 'chat') return false
+    try {
+        const session = await getServerSession(authOptions)
+        const u = session?.user as { id?: string; email?: string | null } | undefined
+        if (!u?.id) return false
+        const { access_token } = mintSupabaseUserToken({ profileId: u.id, email: u.email })
+        const viewUrl = `/api/files?key=${encodeURIComponent(key)}`
+        const rows = await apiClient.get<unknown[]>(
+            `/rest/v1/chat_messages?select=id&file_url=eq.${encodeURIComponent(viewUrl)}&limit=1`,
+            { headers: { Authorization: `Bearer ${access_token}` } },
+        )
+        return Array.isArray(rows) && rows.length > 0
+    } catch (err) {
+        console.error('[files] chat access check failed:', err instanceof Error ? err.message : err)
+        return false
     }
+}
 
-    // ---- Upload / list / delete (settings-driven; every path is <area>/<user>/...) ----
+// GET /api/files?key=...&name=...&download=1 — streams one of the user's own files from the private bucket
+export async function handleFileGet(req: Request) {
+    const userId = await getUserId()
+    if (!userId) return jsonError(401, 'Please sign in')
+
+    const url = new URL(req.url)
+    const key = url.searchParams.get('key') ?? ''
+    // Paths are <flow>/<user>/...; anything else is reported as not found, so other users' files aren't revealed
+    if (key.split('/')[1] !== userSegment(userId) && !(await canOpenChatFile(key))) return jsonError(404, 'File not found')
+
+    const name = (url.searchParams.get('name') || key.split('/').pop() || 'file').replace(/["\\\r\n]/g, '').slice(0, 200)
+    const asciiName = name.replace(/[^\x20-\x7E]/g, '_')
+    const disposition = url.searchParams.get('download') === '1' ? 'attachment' : 'inline'
+
+    try {
+        const file = await streamFile(key)
+        return new Response(file.stream, {
+            headers: {
+                'Content-Type': file.contentType,
+                ...(file.size ? { 'Content-Length': String(file.size) } : {}),
+                'Content-Disposition': `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+                'Cache-Control': 'private, no-store',
+                'X-Content-Type-Options': 'nosniff',
+            },
+        })
+    } catch (err) {
+        return storageErrorResponse(err)
+    }
+}
+
+// ---- Upload / list / delete (settings-driven; every path is <area>/<user>/...) ----
 
 // Areas users can upload to and list (add "ai-chat,agents" later without code changes)
 const FILE_AREAS = new Set(
