@@ -97,49 +97,21 @@ function NextAuthSync() {
     // The old guard `if (auth.user?.email === userEmail && auth.accessToken) return`
     // caused the previous account to bleed through after an account switch.
 
-    // Resolve the actual profile UUID from Supabase by email
-    // This ensures accountNo matches owner_user_id / user_id stored in all DB rows
-    import('@/lib/supabase/client')
-      .then(({ createClient }) => {
-        const supabase = createClient()
-        return supabase
-          .from('profiles')
-          .select('id')
-          .eq('email', userEmail)
-          .maybeSingle()
-      })
-      .then(({ data: profileRow }: any) => {
-        const resolvedId = profileRow?.id || fallbackId
-        const userObj = {
-          id: resolvedId,
-          accountNo: resolvedId,
-          email: userEmail,
-          name: user.name || userEmail.split('@')[0],
-          picture: user.picture || user.image || undefined,
-          role: ['user'] as string[],
-          exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        }
-        auth.setUser(userObj)
-        auth.setAccessToken(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'next-auth-session')
-        ensureProfileExists(userObj).catch((err: any) => {
-          console.error('Failed to sync profile on NextAuth session:', err)
-        })
-      })
-      .catch((err: any) => {
-        console.error('[NextAuthSync] Profile resolution error, using fallback UUID:', err)
-        const userObj = {
-          id: fallbackId,
-          accountNo: fallbackId,
-          email: userEmail,
-          name: user.name || userEmail.split('@')[0],
-          picture: user.picture || user.image || undefined,
-          role: ['user'] as string[],
-          exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        }
-        auth.setUser(userObj)
-        auth.setAccessToken(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'next-auth-session')
-      })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The server resolved and saved this user's profile at login (src/lib/auth.ts, service key),
+    // so session.user.id is already the profile id. The browser no longer reads or writes
+    // Supabase profiles here: anon-key access to profiles is blocked by RLS by design.
+    const profileId = (typeof user.id === 'string' && user.id) || fallbackId
+    auth.setUser({
+      id: profileId,
+      accountNo: profileId,
+      email: userEmail,
+      name: user.name || userEmail.split('@')[0],
+      picture: user.picture || user.image || undefined,
+      role: ['user'],
+      exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
+    })
+    auth.setAccessToken(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'next-auth-session')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, status])
 
   return null
@@ -156,7 +128,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     initializeCapacitorHandlers(router)
     import('@/services/push-notification.service').then(({ requestNativeAppPermissions }) => {
       requestNativeAppPermissions()
-    }).catch(() => {})
+    }).catch(() => { })
   }, [router])
 
   useEffect(() => {
@@ -219,7 +191,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           }
           auth.setUser(userObj)
           auth.setAccessToken(session.access_token)
-          
+
           ensureProfileExists(userObj).catch(err => {
             console.error('Failed to sync profile on auth state change:', err)
           })
