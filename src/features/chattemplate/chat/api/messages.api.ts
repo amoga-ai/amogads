@@ -376,7 +376,7 @@ export async function createMessage(msg: {
 
     // 3. Bulk insert copies into the DB
     if (records.length > 0) {
-      await apiClient.post('/rest/v1/chat_messages', records)
+      await apiClient.post('/rest/v1/chat_messages', records, { headers: { Prefer: 'return=minimal' } })
       
       // Trigger background PDF processing if it's a PDF document
       const isPdf = msg.messageType === 'document' && (msg.fileName?.toLowerCase().endsWith('.pdf') || msg.mimeType === 'application/pdf');
@@ -676,7 +676,7 @@ export async function forwardMessage(
         }
       })
 
-      await apiClient.post('/rest/v1/chat_messages', records)
+      await apiClient.post('/rest/v1/chat_messages', records, { headers: { Prefer: 'return=minimal' } })
     }
 
     return true
