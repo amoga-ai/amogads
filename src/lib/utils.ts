@@ -89,3 +89,21 @@ export function getDisplayNameInitials(displayName: string): string {
   const last = parts[parts.length - 1]?.[0] ?? ''
   return (first + last).toUpperCase()
 }
+
+// Device clock for the server: local time with UTC offset and IANA timezone, sent as request headers
+export function clientClockHeaders(): Record<string, string> {
+  try {
+    const d = new Date()
+    const offsetMin = -d.getTimezoneOffset()
+    const sign = offsetMin >= 0 ? '+' : '-'
+    const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0')
+    const local =
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+      `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+      `${sign}${pad(offsetMin / 60)}:${pad(offsetMin % 60)}`
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+    return timezone ? { 'x-client-time': local, 'x-client-timezone': timezone } : { 'x-client-time': local }
+  } catch {
+    return {} // never block a request because of the clock
+  }
+}

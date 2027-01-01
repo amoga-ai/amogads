@@ -27,6 +27,7 @@ import {
   SpeechRecognitionErrorEvent,
   messageTime,
 } from './types'
+import { clientClockHeaders } from '@/lib/utils'
 
 // The transport's default resume URL is <api>/<runId>/stream; agents from src/agents resume at /api/agents/:id/runs/:runId/stream.
 // The transport adds ?startIndex=N itself, so it is not added here.
@@ -186,10 +187,10 @@ export function AiChat() {
           // Every request carries this chat's model choice (the server accepts only the agent's models)
           prepareSendMessagesRequest: ({ messages, body, headers }) => ({
             body: { messages, ...body, model: modelChoice.ref.current ?? undefined },
-            headers,
+            headers: { ...Object.fromEntries(new Headers(headers as HeadersInit | undefined)), ...clientClockHeaders() },
           }),
         })
-        : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui` }),
+        : new DefaultChatTransport({ api: `/api/agents/${agentId}/agui`, headers: clientClockHeaders }),
     [agentId, agent, modelChoice.ref]
   )
   const { messages, sendMessage, setMessages, addToolApprovalResponse, status, error } = useChat({

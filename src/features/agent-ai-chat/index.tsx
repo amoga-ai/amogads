@@ -40,6 +40,7 @@ import type {
 } from '@/features/ai-chat/types'
 // Message time helper (a function, so not a type-only import)
 import { messageTime } from '@/features/ai-chat/types'
+import { clientClockHeaders } from '@/lib/utils'
 
 // Adds the "link" channel header to every request this page makes to the agent (send, resume, upload)
 const linkFetch: typeof fetch = (input, init) => {
@@ -274,13 +275,13 @@ export function AgentAiChat({ agent }: { agent: ChatAgent }) {
                     fetch: linkFetch,
                     maxConsecutiveErrors: 5,
                     prepareReconnectToStreamRequest: agent.internal ? ({ api }) => ({ api: toRunStreamUrl(api) }) : undefined,
-                    // Every request carries this chat's model choice (the server accepts only the agent's models)
+                    // Every request carries this chat's model choice (the server accepts only the agent's models) and the device clock
                     prepareSendMessagesRequest: ({ messages, body, headers }) => ({
                         body: { messages, ...body, model: modelChoice.ref.current ?? undefined },
-                        headers,
+                        headers: { ...Object.fromEntries(new Headers(headers as HeadersInit | undefined)), ...clientClockHeaders() },
                     }),
                 })
-                : new DefaultChatTransport({ api: `/api/agents/${agent.id}/agui`, fetch: linkFetch }),
+                : new DefaultChatTransport({ api: `/api/agents/${agent.id}/agui`, fetch: linkFetch, headers: clientClockHeaders }),
         [agent, modelChoice.ref]
     )
     const { messages, sendMessage, setMessages, addToolApprovalResponse, status, error } = useChat({
