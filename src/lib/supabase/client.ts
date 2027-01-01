@@ -8,6 +8,77 @@ let storageClientSingleton: ReturnType<typeof createBrowserClient> | null = null
 let cachedStorageUrl: string | null = null
 let cachedStorageKey: string | null = null
 
+// Per-user Supabase token from our server (NextAuth session) — cached, refreshed 60s before expiry, one request at a time
+const TOKEN_ROUTE = '/api/supabase/token'
+const TOKEN_REFRESH_MARGIN_SEC = 60
+let userToken: { value: string; expiresAt: number } | null = null
+let userTokenRequest: Promise<string | null> | null = null
+
+export async function getSupabaseUserToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null
+  if (userToken && userToken.expiresAt - TOKEN_REFRESH_MARGIN_SEC > Date.now() / 1000) return userToken.value
+  if (!userTokenRequest) {
+    userTokenRequest = fetch(TOKEN_ROUTE, { cache: 'no-store', credentials: 'same-origin' })
+      .then(async (res) => {
+        if (!res.ok) {
+          userToken = null
+          return null
+        }
+        const body = (await res.json()) as { access_token?: string; expires_at?: number }
+        if (!body.access_token || !body.expires_at) return null
+        userToken = { value: body.access_token, expiresAt: body.expires_at }
+        return userToken.value
+      })
+      .catch((err) => {
+        console.warn('[supabase] could not get user token:', err instanceof Error ? err.message : err)
+        return null
+      })
+      .finally(() => {
+        userTokenRequest = null
+      })
+  }
+  return userTokenRequest
+}
+
+// Call on sign-out so the next user never reuses the previous user's token
+export function clearSupabaseUserToken() {
+  userToken = null
+}
+
+// Swaps the anon key for the user's token on database (REST) calls; Supabase Auth calls are left untouched
+function withUserToken(baseUrl: string, anonKey: string): typeof fetch {
+  const restPrefix = `${baseUrl}/rest/v1/`
+  const anonBearer = `Bearer ${anonKey}`
+  return async (input, init) => {
+    try {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.startsWith(restPrefix)) {
+        const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+        const current = headers.get('Authorization')
+        if (!current || current === anonBearer) {
+          const token = await getSupabaseUserToken()
+          if (token) {
+            headers.set('Authorization', `Bearer ${token}`)
+            return fetch(input, { ...init, headers })
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[supabase] token injection skipped:', err instanceof Error ? err.message : err)
+    }
+    return fetch(input, init)
+  }
+}
+
+// Our default (env) client: database calls and realtime run as the logged-in user, so RLS applies
+function createEnvClient(url: string, key: string) {
+  return createBrowserClient(url, key, {
+    isSingleton: false,
+    global: { fetch: withUserToken(url, key) },
+    realtime: { accessToken: async () => (await getSupabaseUserToken()) ?? key },
+  })
+}
+
 /**
  * Sanitizes Supabase Project URL to ensure proper base URL format without /rest/v1 or trailing slashes
  */
@@ -71,7 +142,7 @@ export function createClient(): ReturnType<typeof createBrowserClient> {
   if (!clientSingleton || cachedChatUrl !== envUrl || cachedChatKey !== envKey) {
     cachedChatUrl = envUrl
     cachedChatKey = envKey
-    clientSingleton = createBrowserClient(envUrl, envKey)
+    clientSingleton = createEnvClient(envUrl, envKey)
   }
   return clientSingleton
 }

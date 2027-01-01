@@ -6,6 +6,7 @@ import {
   Bot,
   Workflow,
   SearchIcon,
+  Bell,
   ChartArea,
   Map,
   Route,
@@ -42,6 +43,11 @@ export const sidebarData: SidebarData = {
     {
       title: 'Menu',
       items: [
+        {
+          title: 'Notifications',
+          url: '/notifications',
+          icon: Bell,
+        },
         {
           title: 'Big Calendar',
           url: '/big-calendar',
