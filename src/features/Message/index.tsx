@@ -60,13 +60,13 @@ import {
   FileUploadForm,
 } from './components'
 import { ChatMessageDetail } from './components/panels/notification-detail-panel'
+import { useSearchParams } from 'next/navigation'
 
-export default function MessageFeature() {
+export default function MessageFeature({ chatOnly = false }: { chatOnly?: boolean } = {}) {
   const [emails, setEmails] = useState<Email[]>(initialEmails)
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [mode, setMode] = useState<'inbox' | 'done'>('inbox')
-  const [activeTab, setActiveTab] = useState('inbox')
+  const [activeTab, setActiveTab] = useState(chatOnly ? 'chats' : 'inbox')
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isComposing, setIsComposing] = useState(false)
   const [isEmailsLoading, setIsEmailsLoading] = useState(false)
@@ -83,7 +83,7 @@ export default function MessageFeature() {
   const [isLoadingMoreSent, setIsLoadingMoreSent] = useState(false)
   const [totalInbox, setTotalInbox] = useState(0)
   const [totalSent, setTotalSent] = useState(0)
-  const [sectionMode, setSectionMode] = useState<'mail' | 'chat'>('mail')
+  const [sectionMode, setSectionMode] = useState<'mail' | 'chat'>(chatOnly ? 'chat' : 'mail')
   const [contacts, setContacts] = useState<Contact[]>([])
   const [groups, setGroups] = useState<Group[]>([])
   const [selectedDirectoryChat, setSelectedDirectoryChat] =
@@ -716,6 +716,33 @@ export default function MessageFeature() {
     setActiveTab('ai-chat')
   }
 
+  const handleSelectFileTab = () => {
+    setSelectedEmail(null)
+    setSelectedDirectoryChat(null)
+    setIsAiChatOpen(false)
+    setIsCalendarOpen(false)
+    setIsKanbanOpen(false)
+    setIsEmailSettingsOpen(false)
+    setIsNotificationOpen(false)
+    setSelectedNotification(null)
+    setIsComposing(false)
+    setIsFileOpen(true)
+  }
+
+  // Opens a section from the URL (?tab=chat|email|files|myfiles), used by the side-menu links
+  const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  useEffect(() => {
+    const openers: Record<string, () => void> = {
+      chat: handleSelectChatTab,
+      email: handleSelectMailTab,
+      files: handleSelectFileTab,
+      myfiles: handleSelectFileTab,
+    }
+    if (tabParam) openers[tabParam]?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabParam])
+
   const isSpecialTabActive =
     activeTab === 'folder' ||
     activeTab === 'contact' ||
@@ -744,7 +771,7 @@ export default function MessageFeature() {
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           mode={doneMode ? 'done' : 'inbox'}
-          setMode={setMode}
+          setMode={(m: string) => setActiveTab(m === 'done' ? 'send' : 'inbox')}
           activeTab={activeTab}
           onTabChange={(tab) => {
             setActiveTab(tab)
@@ -754,9 +781,9 @@ export default function MessageFeature() {
               setSelectedEmail(null)
             }
           }}
-          onSelectMailTab={handleSelectMailTab}
+          onSelectMailTab={chatOnly ? undefined : handleSelectMailTab}
           onSelectChatTab={handleSelectChatTab}
-          onSelectAiAssistantTab={handleSelectAiAssistantTab}
+          onSelectAiAssistantTab={chatOnly ? undefined : handleSelectAiAssistantTab}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={() =>
             setIsSidebarCollapsed((collapsed) => {
@@ -790,7 +817,7 @@ export default function MessageFeature() {
           onRefreshContactsAndGroups={fetchContactsAndGroups}
           conversations={conversations}
           onSelectConversation={handleSelectConversation}
-          onSelectAiChat={!doneMode ? () => {
+          onSelectAiChat={!doneMode && !chatOnly ? () => {
             setSelectedEmail(null)
             setSelectedDirectoryChat(null)
             setIsCalendarOpen(false)
@@ -803,7 +830,7 @@ export default function MessageFeature() {
             setIsAiChatOpen(true)
           } : undefined}
           isAiChatSelected={isAiChatOpen}
-          onSelectTask={!doneMode ? () => {
+          onSelectTask={!doneMode && !chatOnly ? () => {
             setSelectedEmail(null)
             setSelectedDirectoryChat(null)
             setIsAiChatOpen(false)
@@ -816,18 +843,7 @@ export default function MessageFeature() {
             setIsKanbanOpen(true)
           } : undefined}
           isTaskSelected={isKanbanOpen}
-          onSelectFile={!doneMode ? () => {
-            setSelectedEmail(null)
-            setSelectedDirectoryChat(null)
-            setIsAiChatOpen(false)
-            setIsCalendarOpen(false)
-            setIsKanbanOpen(false)
-            setIsEmailSettingsOpen(false)
-            setIsNotificationOpen(false)
-            setSelectedNotification(null)
-            setIsComposing(false)
-            setIsFileOpen(true)
-          } : undefined}
+          onSelectFile={!doneMode && !chatOnly ? handleSelectFileTab : undefined}
           isFileSelected={isFileOpen}
           userFolders={userFolders}
           selectedFolderId={selectedUserFolder?.id ?? null}
@@ -836,7 +852,7 @@ export default function MessageFeature() {
             setActivePreviewFile(null)
             setIsUploadingFile(false)
           }}
-          onUploadFileClick={() => {
+          onUploadFileClick={chatOnly ? undefined : () => {
             setSelectedEmail(null)
             setSelectedDirectoryChat(null)
             setIsAiChatOpen(false)
@@ -850,7 +866,7 @@ export default function MessageFeature() {
             setActivePreviewFile(null)
             setIsUploadingFile(true)
           }}
-          onSelectEmailSettings={!doneMode ? () => {
+          onSelectEmailSettings={!doneMode && !chatOnly ? () => {
             setSelectedEmail(null)
             setSelectedDirectoryChat(null)
             setIsAiChatOpen(false)

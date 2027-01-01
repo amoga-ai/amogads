@@ -15,6 +15,8 @@ import {
   ClipboardList,
   FolderOpen,
   CalendarDays,
+  MessageSquare,
+  Files
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 import { hasAgentPage, listAgents } from '@/agents/registry'
@@ -43,6 +45,26 @@ export const sidebarData: SidebarData = {
     {
       title: 'Menu',
       items: [
+        {
+          title: 'Chat',
+          url: '/chat',
+          icon: MessageSquare,
+        },
+        {
+          title: 'Email',
+          url: '/message?tab=email',
+          icon: Mail,
+        },
+        {
+          title: 'My files',
+          url: '/message?tab=myfiles',
+          icon: FolderOpen,
+        },
+        {
+          title: 'Files',
+          url: '/message?tab=files',
+          icon: Files,
+        },
         {
           title: 'Notifications',
           url: '/notifications',
